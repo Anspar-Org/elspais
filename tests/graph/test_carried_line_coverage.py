@@ -1,22 +1,22 @@
-"""Line coverage the current tree did not produce is carried.
+"""Line coverage measured at another commit, or at an unknown one, is carried.
 
 A test target's line coverage is measured by the same run as its results, so
-it is judged by the same fingerprint verdict: coverage written by a recorded
-run of the tree is fresh, coverage with no fingerprint (or whose inputs changed
-after the run) is stale. Every figure built only from stale coverage is marked
-carried, and a report of it says why the coverage is stale.
+it is judged by the same rule of commits: coverage a recorded run wrote at the
+commit the report describes is fresh; coverage with no fingerprint, or written
+by a run at another commit, is carried. Every figure built only from carried
+coverage is marked carried, and a report of it says why the coverage is
+carried.
 """
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from elspais.config import load_config
 from elspais.graph.GraphNode import NodeKind
-from tests.core.graph_test_helpers import record_run
+from tests.core.graph_test_helpers import advance_commit, commit_tree, git, record_run
 from tests.coverage_helpers import finish_coverage_area
 
 _SPEC = """\
@@ -112,9 +112,9 @@ _RESULTS = """\
 
 _TEST = "# Verifies: REQ-d00001-A\ndef test_thing():\n    pass\n"
 
-_NO_FINGERPRINT = "no fingerprint was recorded for its results"
+_NO_FINGERPRINT = "no fingerprint records the commit its run executed at"
 
-STATES = ["fresh", "no-fingerprint", "input-changed"]
+STATES = ["fresh", "no-fingerprint", "another-commit"]
 
 # A second target 'b' measuring a second file implementing the same assertion.
 _TARGET_B = """
@@ -138,15 +138,17 @@ _TEST_B = _TEST.replace("test_thing", "test_other")
 def _make_project(tmp_path: Path, state: str) -> Path:
     """A project whose one target 'a' holds results and line coverage of src/main.py.
 
-    The coverage is judged by its target's results (REQ-d00323-I), so the
-    target reports results as well as coverage.
+    The coverage is judged by the commit of its target's run, so the target
+    reports results as well as coverage. The tree is committed before any
+    run is recorded.
 
-    ``fresh``: the coverage is written by a recorded run of the tree.
+    ``fresh``: the coverage is written by a recorded run at the tree's commit.
     ``no-fingerprint``: it is written with no Result Fingerprint.
-    ``input-changed``: it is recorded, then an input of the run changes.
+    ``another-commit``: it is recorded, then the tree moves to a new commit.
     ``mixed``: a second target 'b' measures src/other.py, which implements
     the same assertion; 'a' is recorded and 'b' has no fingerprint, so the
-    requirement's lines come partly from fresh and partly from stale coverage.
+    requirement's lines come partly from fresh and partly from carried
+    coverage.
     """
     project = tmp_path / "project"
     (project / "spec").mkdir(parents=True)
@@ -161,7 +163,7 @@ def _make_project(tmp_path: Path, state: str) -> Path:
         (project / "tests" / "test_other.py").write_text(_TEST_B, encoding="utf-8")
         config = config.replace("\n[rules.hierarchy]", _TARGET_B + "\n[rules.hierarchy]")
     (project / ".elspais.toml").write_text(config, encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    commit_tree(project)
 
     if state == "mixed":
         record_run(project, "a", {"results.xml": _RESULTS, "lcov.info": _LCOV})
@@ -176,9 +178,8 @@ def _make_project(tmp_path: Path, state: str) -> Path:
         finish_coverage_area(project, load_config(project / ".elspais.toml"), "a")
     else:
         record_run(project, "a", {"results.xml": _RESULTS, "lcov.info": _LCOV})
-    if state == "input-changed":
-        with (project / "spec" / "reqs.md").open("a", encoding="utf-8") as fh:
-            fh.write("\nChanged after the run.\n")
+    if state == "another-commit":
+        advance_commit(project)
     return project
 
 
@@ -194,13 +195,15 @@ def _assert_no_fingerprint_reason(reason: str) -> None:
     assert reason.endswith(f"; {_NO_FINGERPRINT}"), reason
 
 
-def _assert_reason(reason: str, state: str) -> None:
-    """The stated reason is the fingerprint verdict for *state*."""
+def _assert_reason(reason: str, state: str, project: Path) -> None:
+    """The stated reason is the one the rule of commits gives for *state*."""
     if state == "no-fingerprint":
         _assert_no_fingerprint_reason(reason)
     else:
-        assert reason.startswith("inputs changed since it ran:")
-        assert "spec/reqs.md" in reason
+        produced = git(project, "rev-parse", "HEAD~1")
+        described = git(project, "rev-parse", "HEAD")
+        assert reason.startswith(f"its run executed at commit {produced[:12]}"), reason
+        assert described[:12] in reason
 
 
 @pytest.fixture(params=STATES)
@@ -218,38 +221,38 @@ def _main_file(graph):
     )
 
 
-# Verifies: REQ-d00323-I
-def test_a_file_s_line_coverage_records_why_it_is_stale(built) -> None:
-    """The FILE node carries the target's stale reason, or "" where fresh."""
-    state, _, graph = built
+# Verifies: REQ-d00323-U+V
+def test_a_file_s_line_coverage_records_why_it_is_carried(built) -> None:
+    """The FILE node carries the target's carried reason, or "" where fresh."""
+    state, project, graph = built
 
     main = _main_file(graph)
 
     assert main.get_field("line_coverage")
-    reason = main.get_field("line_coverage_stale_reason")
+    reason = main.get_field("line_coverage_carried_reason")
     if state == "fresh":
         assert reason == ""
     else:
-        _assert_reason(reason, state)
+        _assert_reason(reason, state, project)
 
 
-# Verifies: REQ-d00323-I+J+K
-def test_a_requirement_s_line_figures_are_carried_when_its_coverage_is_stale(built) -> None:
-    state, _, graph = built
-    stale = state != "fresh"
+# Verifies: REQ-d00323-U+J+V
+def test_a_requirement_s_line_figures_are_carried_when_its_coverage_is_carried(built) -> None:
+    state, project, graph = built
+    carried = state != "fresh"
 
     metrics = graph.find_by_id("REQ-d00001").get_metric("rollup_metrics")
 
     assert metrics.code_tested.has_measurement
     assert (metrics.code_tested.covered_lines, metrics.code_tested.total_lines) == (2, 3)
-    assert metrics.code_tested.carried is stale
-    if stale:
-        _assert_reason(metrics.code_tested.stale_reason, state)
+    assert metrics.code_tested.carried is carried
+    if carried:
+        _assert_reason(metrics.code_tested.carried_reason, state, project)
     else:
-        assert metrics.code_tested.stale_reason == ""
+        assert metrics.code_tested.carried_reason == ""
     # The Assertion credit taken from the same lines is carried with them.
     assert metrics.lcov_tested.covered == pytest.approx(2 / 3)
-    assert metrics.lcov_tested.carried is stale
+    assert metrics.lcov_tested.carried is carried
 
 
 def _trace_row(graph) -> tuple[str, dict[str, str]]:
@@ -273,94 +276,93 @@ def _trace_row(graph) -> tuple[str, dict[str, str]]:
 
 
 # Verifies: REQ-d00323-J
-def test_trace_marks_line_figures_from_stale_coverage_as_baseline(built) -> None:
+def test_trace_marks_line_figures_from_carried_coverage_as_baseline(built) -> None:
     state, _, graph = built
-    stale = state != "fresh"
+    carried = state != "fresh"
 
     out, row = _trace_row(graph)
 
     assert row["Code Tested"].startswith("2/3")
-    assert row["Code Tested"].endswith("(baseline)") is stale
+    assert row["Code Tested"].endswith("(baseline)") is carried
     assert row["LCOV Tested"] not in ("", "n/a")
-    assert row["LCOV Tested"].endswith("(baseline)") is stale
-    assert ("results or line coverage the current tree did not produce (stale)" in out) is stale
+    assert row["LCOV Tested"].endswith("(baseline)") is carried
+    assert (
+        "results or line coverage produced at another commit or an unknown one" in out
+    ) is carried
 
 
-_FOOTNOTE = "* line coverage from a run the current tree did not produce (stale)"
+_FOOTNOTE = "* line coverage from a run at another commit or an unknown one"
 
 
 # Verifies: REQ-d00323-J
 @pytest.mark.parametrize("fmt", ["text", "markdown"])
-def test_summary_marks_a_line_figure_from_stale_coverage(built, fmt: str) -> None:
+def test_summary_marks_a_line_figure_from_carried_coverage(built, fmt: str) -> None:
     from elspais.commands._requests import SummaryRequest
     from elspais.commands.summary import compute_summary, render_summary
     from elspais.graph.held_config import held_config
 
     state, _, graph = built
-    stale = state != "fresh"
+    carried = state != "fresh"
     config = held_config(graph)
 
     data = compute_summary(graph, config, SummaryRequest(values=("level", "code_tested")))
     out = render_summary(data, fmt, config)
 
     (row,) = [lv for lv in data["levels"] if lv.get("code_tested_measured")]
-    assert row["code_tested_carried"] is stale
+    assert row["code_tested_carried"] is carried
     figure = "2/3 (66.7%)"
     assert figure in out
-    assert (f"{figure}*" in out) is stale
-    assert (_FOOTNOTE in out) is stale
+    assert (f"{figure}*" in out) is carried
+    assert (_FOOTNOTE in out) is carried
 
 
-# Verifies: REQ-d00323-J+K
-def test_the_line_coverage_check_says_why_its_coverage_is_stale(built) -> None:
+# Verifies: REQ-d00323-J+V
+def test_the_line_coverage_check_says_why_its_coverage_is_carried(built) -> None:
     from elspais.commands.health import check_line_coverage
     from elspais.graph.held_config import held_config
 
-    state, _, graph = built
-    stale = state != "fresh"
+    state, project, graph = built
+    carried = state != "fresh"
 
     check = check_line_coverage(graph, held_config(graph))
 
-    assert check.details["carried"] is stale
-    if stale:
-        reason = check.details["stale_reason"]
-        _assert_reason(reason, state)
-        assert (
-            f"all from stale line coverage the current tree did not produce ({reason})"
-            in check.message
-        )
+    assert check.details["carried"] is carried
+    if carried:
+        reason = check.details["carried_reason"]
+        _assert_reason(reason, state, project)
+        assert f"all from carried line coverage ({reason})" in check.message
     else:
-        assert "stale_reason" not in check.details
-        assert "stale" not in check.message
+        assert "carried_reason" not in check.details
+        assert "carried" not in check.message
 
 
-# Verifies: REQ-d00323-K
-def test_line_coverage_credit_says_why_its_coverage_is_stale(built) -> None:
+# Verifies: REQ-d00323-V
+def test_line_coverage_credit_says_why_its_coverage_is_carried(built) -> None:
     from elspais.commands.health import check_dimension_coverage
     from elspais.graph.held_config import held_config
 
-    state, _, graph = built
+    state, project, graph = built
 
     check = check_dimension_coverage(graph, "lcov_tested", config=held_config(graph))
 
     assert "1/1 REQs covered" in check.message
     if state == "fresh":
-        assert "stale" not in check.message
+        assert "carried" not in check.message
     else:
-        prefix = "credited from stale line coverage ("
+        prefix = "credited from carried line coverage ("
         assert prefix in check.message
         reason = check.message.split(prefix, 1)[1]
-        _assert_reason(reason[: reason.index(")")], state)
+        _assert_reason(reason[: reason.index(")")], state, project)
 
 
-# Verifies: REQ-d00323-J+K
-def test_figures_with_fresh_and_stale_coverage_are_not_carried_and_say_why(
+# Verifies: REQ-d00323-J+V
+def test_figures_with_fresh_and_carried_coverage_are_not_carried_and_say_why(
     tmp_path: Path,
 ) -> None:
     """Only a figure EVERY contributing coverage of which is carried is marked.
 
     One fresh measurement keeps the figure unmarked, and the report still
-    states why the stale part is stale.
+    states why the carried part is carried.
     """
     from elspais.commands._requests import SummaryRequest
     from elspais.commands.health import check_line_coverage
@@ -371,19 +373,19 @@ def test_figures_with_fresh_and_stale_coverage_are_not_carried_and_say_why(
     config = held_config(graph)
 
     files = {
-        f.get_field("relative_path"): f.get_field("line_coverage_stale_reason")
+        f.get_field("relative_path"): f.get_field("line_coverage_carried_reason")
         for f in graph.iter_by_kind(NodeKind.FILE)
         if f.get_field("line_coverage")
     }
     assert set(files) == {"src/main.py", "src/other.py"}
     assert files["src/main.py"] == ""
-    stale_reason = files["src/other.py"]
-    _assert_no_fingerprint_reason(stale_reason)
+    carried_reason = files["src/other.py"]
+    _assert_no_fingerprint_reason(carried_reason)
 
     metrics = graph.find_by_id("REQ-d00001").get_metric("rollup_metrics")
     assert (metrics.code_tested.covered_lines, metrics.code_tested.total_lines) == (4, 6)
     assert metrics.code_tested.carried is False
-    assert metrics.code_tested.stale_reason == stale_reason
+    assert metrics.code_tested.carried_reason == carried_reason
     assert metrics.lcov_tested.covered > 0
     assert metrics.lcov_tested.carried is False
 
@@ -391,7 +393,7 @@ def test_figures_with_fresh_and_stale_coverage_are_not_carried_and_say_why(
     assert row["Code Tested"].startswith("4/6")
     assert "(baseline)" not in row["Code Tested"]
     assert "(baseline)" not in row["LCOV Tested"]
-    assert "line coverage the current tree did not produce" not in out
+    assert "line coverage produced at another commit" not in out
 
     data = compute_summary(graph, config, SummaryRequest(values=("level", "code_tested")))
     (level,) = [lv for lv in data["levels"] if lv.get("code_tested_measured")]
@@ -403,20 +405,17 @@ def test_figures_with_fresh_and_stale_coverage_are_not_carried_and_say_why(
 
     check = check_line_coverage(graph, config)
     assert check.details["carried"] is False
-    assert check.details["stale_reason"] == stale_reason
-    assert (
-        f"some from stale line coverage the current tree did not produce ({stale_reason})"
-        in check.message
-    )
+    assert check.details["carried_reason"] == carried_reason
+    assert f"some from carried line coverage ({carried_reason})" in check.message
 
 
-# Verifies: REQ-d00323-I
+# Verifies: REQ-d00323-U
 @pytest.mark.parametrize("recorded", [True, False], ids=["fingerprinted", "no-fingerprint"])
 def test_a_coverage_only_target_is_judged_like_any_other(tmp_path: Path, recorded: bool) -> None:
     """A target declaring coverage and no results still has its run judged.
 
-    Its coverage is fresh when a recorded run of the tree wrote it, and stale
-    when no fingerprint was recorded.
+    Its coverage is fresh when a recorded run at the tree's commit wrote it,
+    and carried when no fingerprint was recorded.
     """
     project = tmp_path / "project"
     (project / "spec").mkdir(parents=True)
@@ -427,7 +426,7 @@ def test_a_coverage_only_target_is_judged_like_any_other(tmp_path: Path, recorde
     config = _CONFIG.replace('reporter = "junit"\nresults = "results.xml"\nmatch = "source"\n', "")
     assert "results =" not in config
     (project / ".elspais.toml").write_text(config, encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    commit_tree(project)
     if recorded:
         record_run(project, "a", {"lcov.info": _LCOV})
     else:
@@ -439,7 +438,7 @@ def test_a_coverage_only_target_is_judged_like_any_other(tmp_path: Path, recorde
 
     main = _main_file(graph)
     assert main.get_field("line_coverage")
-    reason = main.get_field("line_coverage_stale_reason")
+    reason = main.get_field("line_coverage_carried_reason")
     if recorded:
         assert reason == ""
     else:
@@ -447,4 +446,4 @@ def test_a_coverage_only_target_is_judged_like_any_other(tmp_path: Path, recorde
     code_tested = graph.find_by_id("REQ-d00001").get_metric("rollup_metrics").code_tested
     assert code_tested.has_measurement
     assert code_tested.carried is not recorded
-    assert code_tested.stale_reason == reason
+    assert code_tested.carried_reason == reason

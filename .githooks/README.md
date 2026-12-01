@@ -199,8 +199,8 @@ Every elspais build reads each target's output area: the results pattern
 coverage, and the fingerprint decides whether those results are fresh.
 
 - `tests.results` counts the ingested results by status, and says how many
-  come from stale results; `tests.external` names the stale reason beside a
-  verdict read from stale results.
+  are carried; `tests.external` names the reason beside a verdict read from
+  carried results.
 - `tests.results_stale` reports each target whose fingerprint judgement is
   stale: no fingerprint, or an input changed since or during the run.
 - `tests.run_in_progress` reports a target whose fingerprint records a start
@@ -208,11 +208,14 @@ coverage, and the fingerprint decides whether those results are fresh.
 - `tests.not_run` and `tests.ingestion_fault` report a target with no
   results.
 - `tests.tested`, `tests.verified` and the other coverage checks, `summary`,
-  `trace`, MCP and the viewer read the RESULT nodes. A result whose target's
-  results are stale is carried: `trace` marks its figure `(baseline)`,
-  `summary` counts its target as carried, and a failure among them still
-  fails and says why its results are stale. The unit target's line coverage
-  is carried by the same rule, and `code.code_tested` says why it is stale.
+  `trace`, MCP and the viewer read the RESULT nodes. A result whose run
+  executed at a commit other than HEAD, or at an unknown one, is carried:
+  `trace` marks its figure `(baseline)`, `summary` counts its target as
+  carried, and a failure among them still fails and says why it is carried.
+  A run the pre-commit hook makes executes before its commit exists, so a
+  report after that commit reads its results as carried until the tier runs
+  again at the new HEAD. The unit target's line coverage is carried by the
+  same rule, and `code.code_tested` says why it is carried.
 - `--targets last-run` reads `.results/.elspais-last-run.json`.
 
 Two files belong to the hooks alone. `.results/.test-cache-unit` holds the
@@ -225,7 +228,7 @@ the same key and runs the tier otherwise. Nothing in elspais reads them, and
 
 | Dependency | Tiers | Kept or removed | When it bites |
 | --- | --- | --- | --- |
-| Results an earlier run left in `.results/` | all | Removed as an input to a test: e2e tests work in private copies of a fixture or of this checkout, which carry no `.results/`, and no unit test reads the live checkout's output areas. Kept as an input to a report | A report marks results the current tree did not produce as carried, and `tests.results_stale` names why |
+| Results an earlier run left in `.results/` | all | Removed as an input to a test: e2e tests work in private copies of a fixture or of this checkout, which carry no `.results/`, and no unit test reads the live checkout's output areas. Kept as an input to a report | A report marks results produced at another commit as carried, and `tests.results_stale` names any input that changed since they ran |
 | A cached verdict | unit, e2e | Kept, for passes only: a failed run removes the record, so a failure never decides what the next run says | The hook prints that the tree is cached as passed; `ELSPAIS_UNIT_FORCE=1` or `ELSPAIS_E2E_FORCE=1` runs it again |
 | A run in progress in the same worktree | all | Kept: starting a second run of one target empties the first one's output area | `lib-tier-run.sh` refuses, naming the run's pid and log. A recorded pid counts only while that process is running the recorded run, so a pid reused by an unrelated process reads as a run that ended. `elspais checks --run-tests` starts a target's run without this guard |
 | Coverage shards (`.coverage.<host>.pid<N>.*`) | unit | Kept: pytest-cov writes one per process and combines them at the end | Before a run, `lib-tier-run.sh` removes every shard whose writer is not a live Python process, so a killed run's shard cannot fail the next run's teardowns |

@@ -37,6 +37,7 @@ from elspais.utilities.fingerprint import (
     target_folder,
 )
 from elspais.utilities.retention import read_ledger
+from tests.core.graph_test_helpers import commit_tree
 
 _SPEC = """# REQ-d00001: Module
 
@@ -134,6 +135,9 @@ def _project(tmp_path: Path, **units) -> tuple[Path, dict]:
         },
     }
     _write_config(root, config)
+    # The runs execute at the tree's commit, so a build that reads their
+    # results and coverage describes the commit they were produced at.
+    commit_tree(root)
     return root, config
 
 
@@ -208,6 +212,7 @@ def test_retained_results_are_read_as_carried_results_naming_the_run_that_execut
         n.get_field("source_file"): n for n in graph.nodes_by_kind(NodeKind.RESULT, namespace="REQ")
     }
     assert results["tests/test_a.py"].get_field("retained_from") is None
+    assert results["tests/test_a.py"].get_field("carried") is False
     retained = results["tests/test_b.py"]
     assert retained.get_field("carried") is True
     assert retained.get_field("retained_from").startswith("the run of ")
@@ -399,7 +404,7 @@ def test_line_coverage_of_an_unchanged_file_is_retained_naming_the_run_that_meas
 ):
     root, config = _coverage_project(tmp_path, monkeypatch)
     _run(root, config)
-    assert _lib(root, config).get_field("line_coverage_stale_reason") == ""
+    assert _lib(root, config).get_field("line_coverage_carried_reason") == ""
     monkeypatch.setenv("TOOL_VERSION", "2")
 
     result, _ = _run(root, config)
@@ -407,7 +412,7 @@ def test_line_coverage_of_an_unchanged_file_is_retained_naming_the_run_that_meas
     assert result.plan.selected == {}
     lib = _lib(root, config)
     assert lib.get_field("line_coverage") == {1: 1}
-    assert lib.get_field("line_coverage_stale_reason").startswith(
+    assert lib.get_field("line_coverage_carried_reason").startswith(
         "line coverage retained from the run of "
     )
 
@@ -640,7 +645,7 @@ def test_a_file_measured_by_this_run_and_an_earlier_one_names_the_earlier_run(
     assert sorted(result.plan.selected) == ["tests/test_a.py"]
     lib = _lib(root, config)
     assert lib.get_field("line_coverage") == {1: 1, 2: 1}
-    assert lib.get_field("line_coverage_stale_reason").startswith(
+    assert lib.get_field("line_coverage_carried_reason").startswith(
         "line coverage retained from the run of "
     )
     assert not _coverage_carried(lib)

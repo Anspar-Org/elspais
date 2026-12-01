@@ -242,31 +242,31 @@ def test_a_result_its_declaring_file_ran_names_no_runner(runner_file):
     assert "runner_file" not in entry
 
 
-# Verifies: REQ-d00323-G
+# Verifies: REQ-d00323-T
 @pytest.mark.parametrize(
-    ("carried", "stale_reason"),
+    ("carried", "carried_reason"),
     [
-        (True, "no fingerprint was recorded for its results"),
+        (True, "no fingerprint records the commit its run executed at"),
         (False, ""),
         (False, None),
         (True, ""),
     ],
-    ids=["stale", "fresh", "unset", "carried-by-selection"],
+    ids=["carried-by-commit", "fresh", "unset", "carried-by-selection"],
 )
-def test_a_result_states_why_it_is_stale_only_when_it_is(carried, stale_reason):
-    """The reason is a key of its own on a stale result and absent otherwise."""
+def test_a_result_states_why_it_is_carried_only_when_its_commit_carries_it(carried, carried_reason):
+    """The reason is a key of its own on a result its commit carries and absent otherwise."""
     node = _result("result:REQ:reports/junit.xml:1", status="failed")
     node.set_field("carried", carried)
-    node.set_field("stale_reason", stale_reason)
+    node.set_field("carried_reason", carried_reason)
     graph = _graph(node)
 
     entry = _serialize_result_entry(node, graph)
     properties = _serialize_node_generic(node, graph)["properties"]
 
-    if stale_reason:
-        assert entry["stale_reason"] == stale_reason
-        assert properties["stale_reason"] == stale_reason
+    if carried_reason:
+        assert entry["carried_reason"] == carried_reason
+        assert properties["carried_reason"] == carried_reason
     else:
-        assert "stale_reason" not in entry
-        assert "stale_reason" not in properties
+        assert "carried_reason" not in entry
+        assert "carried_reason" not in properties
     assert properties.get("carried", False) is carried

@@ -1202,6 +1202,25 @@ class TestScanningConfig(ScanningKindConfig):
             )
         return normalized
 
+    # Implements: REQ-d00335-B
+    # source_commit_file names a file, relative to the repository root, that
+    # holds the commit the tree was made from. Empty declares none.
+    source_commit_file: str = ""
+
+    # Implements: REQ-d00335-B
+    @field_validator("source_commit_file")
+    @classmethod
+    def _check_source_commit_file(cls, v: str) -> str:
+        if not v.strip():
+            return ""
+        normalized = posixpath.normpath(v.strip().replace("\\", "/"))
+        if normalized in (".", "..") or normalized.startswith("../") or posixpath.isabs(normalized):
+            raise ValueError(
+                f"scanning.test.source_commit_file {v!r} must name a file inside the "
+                f'repository, relative to its root, such as ".source-commit"'
+            )
+        return normalized
+
     # Implements: REQ-d00283-F+G
     @model_validator(mode="after")
     def _check_groups(self) -> TestScanningConfig:

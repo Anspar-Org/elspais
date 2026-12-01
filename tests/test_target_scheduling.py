@@ -30,6 +30,7 @@ from elspais.config.schema import (
     TestTargetConfig,
 )
 from elspais.utilities.fingerprint import judge, read_fingerprint, start_run, target_folder
+from tests.core.graph_test_helpers import commit_tree
 
 # Modes (argv[1]):
 #   hold SECONDS [LOCK [PARTNER]]
@@ -472,7 +473,7 @@ def _toml_target(name: str, command: str, inputs: str | None = None) -> str:
 def _project(
     tmp_path: Path, monkeypatch, *targets: str, extra: str = "", test_extra: str = ""
 ) -> Path:
-    """A git repository declaring *targets*, made the working directory.
+    """A committed git repository declaring *targets*, made the working directory.
 
     *test_extra* is written into ``[scanning.test]``. ``cli_ttl = 0`` keeps
     every command in this process rather than starting a daemon."""
@@ -488,6 +489,8 @@ def _project(
         f"[scanning.test]\nenabled = true\n{test_extra}\n" + "\n".join(targets),
         encoding="utf-8",
     )
+    # Runs execute at the tree's commit, so only a selection carries results.
+    commit_tree(root)
     monkeypatch.chdir(root)
     return root
 

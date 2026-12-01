@@ -175,6 +175,8 @@ C. While a served graph predates a file it was built from, the system SHALL disc
 
 D. While a run of a test target is in progress, the system SHALL treat a change in the output area of that target as a change to the files a served graph was built from only where the change is to the *Result Fingerprint* of that run.
 
+E. Where a served graph reads results of test targets, the system SHALL treat a change of the commit of a member's tree as a change to what that graph was built from.
+
 ### Rationale
 
 A served graph is current only against the files it was compared with. Results and coverage are files the graph was built from as surely as specifications are, and an associate's files are as much a part of the answer as the root repository's. A process that watches less than it reads reports a file that arrived after its build as absent, which is the reading a project that never ran its tests would get.
@@ -183,13 +185,16 @@ A serving process does not rebuild over changes somebody has not saved, so a gra
 
 A run writes into its output area for as long as it runs. Rebuilding on each write would read an area that is half written and repeat the work on every request. The *Result Fingerprint* of the run changes when a run starts and when it finishes, and those are the two changes that say something about what the area holds.
 
+E follows from deciding carried results by commit (REQ-d00323-R+S). A commit moves without changing any file the graph read, so a served graph would otherwise keep rendering results as fresh after the tree moved to another commit. The commit is read again where the environment is probed, on requests whose answer depends on the freshness of results, so polling pays nothing for it. A file a project declares to name the commit is a file the graph was built from, and is watched as one.
+
 ### Changelog
 
+- 2026-11-30 | 48ab3f43 | - | Michael Lewis (<michael@anspar.org>) | TOOL-185: a change of a member's commit makes a served graph stale (E)
 - 2026-10-02 | 8822f2a7 | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
 - 2026-10-02 | - | - | Michael Lewis (<michael@anspar.org>) | TOOL-123: name the run fingerprint with the Defined Term Result Fingerprint (B, D)
 - 2026-10-01 | e791c1a1 | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash, add missing changelog section
 
-*End* *Served Graph Currency* | **Hash**: 8822f2a7
+*End* *Served Graph Currency* | **Hash**: 48ab3f43
 
 ---
 

@@ -14,7 +14,7 @@ import pytest
 
 from elspais.graph.GraphNode import NodeKind
 from elspais.utilities.evidence import ResultLine, Snapshot, render_files
-from tests.core.graph_test_helpers import record_run
+from tests.core.graph_test_helpers import commit_tree, record_run
 from tests.core.test_target_ingestion import (
     _RUNNER_A,
     _RUNNER_A_DART,
@@ -76,6 +76,9 @@ def _project(root: Path, snapshot: dict[str, str] | None, *, own_results: bool) 
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    # A run of a target here executes at the tree's commit, so results it
+    # writes are fresh.
+    commit_tree(root)
     if own_results:
         record_run(
             root,

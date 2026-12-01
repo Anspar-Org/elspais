@@ -901,7 +901,7 @@ def format_markdown(
     if has_baseline_marker:
         legend.append(
             "`(baseline)` = carried: from a run that this invocation did not make, or from "
-            "results or line coverage the current tree did not produce (stale); "
+            "results or line coverage produced at another commit or an unknown one; "
             "verdict still honored"
         )
     if has_not_run_marker:

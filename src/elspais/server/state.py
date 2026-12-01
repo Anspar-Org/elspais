@@ -89,6 +89,9 @@ class AppState:
         # environment was last probed again; and what changed in it where
         # pending mutations held a rebuild back.
         self._probe_digests: dict[tuple[str, str], str] = {}
+        # Implements: REQ-d00313-E
+        # The commit of each member's tree when the served graph was built.
+        self._commits: dict[str, str] = {}
         self._last_probe = 0.0
         self._probe_lock = threading.Lock()
         self._environment_changed: list[str] = []
@@ -206,13 +209,15 @@ class AppState:
         server notices a configuration edit (REQ-p00004-J) and results written
         after it built its graph (REQ-d00313-B).
         """
-        from elspais.server.watch import snapshot, watch_set
+        from elspais.server.watch import snapshot, tree_commits, watch_set
         from elspais.utilities.fingerprint import probe_digests
 
         self._watch = watch_set(self._members())
         self._mtimes = snapshot(self._watch)
         # Implements: REQ-d00311-R
         self._probe_digests = probe_digests()
+        # Implements: REQ-d00313-E
+        self._commits = tree_commits(self._watch)
         self._environment_changed = []
 
     def _members(self) -> list[tuple[Path, dict[str, Any]]]:
@@ -262,6 +267,7 @@ class AppState:
     ) -> tuple[list[str], dict[tuple[str, str], str]] | None:
         """Probe the environment of every test target again, at most once per minimum age.
 
+        The commit of each member's tree is read again on the same occasions.
         A toolchain changes without touching a file, so a request whose
         answer depends on the freshness of results asks for this before it is
         answered. Returns the changes against what the served graph's
@@ -272,16 +278,21 @@ class AppState:
         a fresh answer. A probe can take a while, so the caller runs this off
         the event loop.
         """
-        from elspais.server.watch import environment_changes
+        from elspais.server.watch import commit_changes, environment_changes
 
-        if self._watch is None or not self._watch.probes:
+        if self._watch is None or not (self._watch.probes or self._watch.commits):
             return None
         with self._probe_lock:
             now = time.time()
             if not force and now - self._last_probe < PROBE_MIN_AGE:
                 return None
             self._last_probe = now
-            return environment_changes(self._watch, self._probe_digests)
+            changes, digests = environment_changes(self._watch, self._probe_digests)
+            # Implements: REQ-d00313-E
+            # A commit moves without touching a watched file, and it decides
+            # which results are carried.
+            changes.extend(commit_changes(self._watch, self._commits))
+            return changes, digests
 
     # Implements: REQ-p00015-F, REQ-p00015-B, REQ-p00019-B, REQ-d00311-R
     def ensure_fresh(

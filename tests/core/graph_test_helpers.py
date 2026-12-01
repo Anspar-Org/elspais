@@ -7,6 +7,8 @@ the graph through observable output rather than internal state.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from pathlib import Path
 
 from elspais.graph import GraphNode
@@ -859,14 +861,64 @@ def comparable_mutation_result(body: dict) -> dict:
 
 # === Results a run of the current tree produced ===
 
+# Git as a test drives it: no hook's repository, no system configuration, a
+# fixed identity, and no signing or hooks of the developer's own.
+_HOOK_GIT_VARS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+_GIT_ENV = {
+    **{k: v for k, v in os.environ.items() if k not in _HOOK_GIT_VARS},
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_AUTHOR_NAME": "Test",
+    "GIT_AUTHOR_EMAIL": "test@example.com",
+    "GIT_COMMITTER_NAME": "Test",
+    "GIT_COMMITTER_EMAIL": "test@example.com",
+}
+
+
+def git(repo_root: Path, *args: str) -> str:
+    """Run git in *repo_root* and return what it prints."""
+    done = subprocess.run(
+        ["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+        text=True,
+        env=_GIT_ENV,
+    )
+    return done.stdout.strip()
+
+
+def commit_tree(repo_root: Path) -> str:
+    """Commit every file under *repo_root*, making it a checkout first; return HEAD.
+
+    A run records the commit of its tree and a report reads the commit of the
+    tree it describes, so a tree that names a commit is what lets a recorded
+    run read as fresh.
+    """
+    git(repo_root, "init", "-q")
+    git(repo_root, "add", "-A")
+    git(repo_root, "commit", "-q", "--allow-empty", "-m", "tree")
+    return git(repo_root, "rev-parse", "HEAD")
+
+
+def advance_commit(repo_root: Path) -> str:
+    """Make a new commit holding the same files; return the new HEAD.
+
+    Results recorded before it were produced at another commit than the one
+    the tree now describes.
+    """
+    git(repo_root, "commit", "-q", "--allow-empty", "-m", "next")
+    return git(repo_root, "rev-parse", "HEAD")
+
 
 def record_run(repo_root: Path, target: str, files: dict[str, str]) -> Path:
     """Write *files* into the output area of *target* as one recorded run of it.
 
     The run starts before the files are written and finishes after them, as
-    the runner does. The results therefore carry a Result Fingerprint of the
-    tree and read as fresh. Write every input first: a later change to one
-    makes the results stale. Return the output area.
+    the runner does. The results therefore carry a Result Fingerprint naming
+    the commit of the tree. They read as fresh where the tree names a commit
+    (see :func:`commit_tree`) and the report reads the tree at that same
+    commit; in a tree naming no commit they are carried. Return the output
+    area.
     """
     from elspais.config import load_config
     from elspais.utilities.fingerprint import finish_run, start_run

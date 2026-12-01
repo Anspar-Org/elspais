@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import subprocess
 import tempfile
 from collections.abc import Iterator
@@ -372,17 +373,15 @@ def list_index_files(repo_root: Path) -> list[str]:
     return [path for path in result.stdout.split("\0") if path]
 
 
-# Implements: REQ-d00333-F
-def commit_state(repo_root: Path) -> tuple[str, bool | None]:
-    """Return the full commit HEAD names and whether the tree holds changes no commit holds.
+#: One full commit name: SHA-1 or SHA-256, in hexadecimal.
+_FULL_COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
-    A *Result Fingerprint* records both, so a reader learns which tree a run
-    executed in. An empty commit means that git named none; ``None`` means
-    that git could not say whether the tree holds changes.
-    """
+
+def _git_answer(repo_root: Path, *args: str) -> str | None:
+    """Return what git prints for *args* in *repo_root*, or ``None`` where it refuses."""
     try:
-        head = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
+        done = subprocess.run(
+            ["git", *args],
             cwd=repo_root,
             env=_clean_git_env(),
             capture_output=True,
@@ -390,8 +389,49 @@ def commit_state(repo_root: Path) -> tuple[str, bool | None]:
             check=False,
         )
     except OSError:
-        return "", None
-    commit = head.stdout.strip() if head.returncode == 0 else ""
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+# Implements: REQ-d00335-B+C+D+E+F+G
+def tree_commit(repo_root: Path, commit_file: str = "") -> str:
+    """Return the full commit the tree at *repo_root* was made from, or ``""`` where unknown.
+
+    A run records it and a report describes it, so both ask here. Where
+    *commit_file* names a file the tree holds, that file names the commit,
+    and a file holding anything but one full commit name leaves it unknown:
+    a tree carrying the file has a history that cannot be trusted to name
+    it. Otherwise git's HEAD names it, where that commit holds the root of
+    the tree -- asked from an untracked directory inside another checkout,
+    git answers with that checkout's commit, which names nothing here.
+    """
+    root = Path(repo_root)
+    if commit_file:
+        stamp = root / commit_file
+        if stamp.is_file():
+            try:
+                text = stamp.read_text(encoding="utf-8").strip().lower()
+            except OSError, UnicodeDecodeError:
+                return ""
+            return text if _FULL_COMMIT.fullmatch(text) else ""
+    head = _git_answer(root, "rev-parse", "--verify", "HEAD")
+    if not head:
+        return ""
+    prefix = _git_answer(root, "rev-parse", "--show-prefix")
+    if prefix is None or _git_answer(root, "cat-file", "-t", f"{head}:{prefix}") != "tree":
+        return ""
+    return head.lower()
+
+
+# Implements: REQ-d00333-F, REQ-d00335-A
+def commit_state(repo_root: Path, commit_file: str = "") -> tuple[str, bool | None]:
+    """Return the commit of the tree and whether git sees changes no commit holds.
+
+    A *Result Fingerprint* records both, so a reader learns which tree a run
+    executed in. The commit is :func:`tree_commit`'s, empty where unknown;
+    ``None`` means that git could not say whether the tree holds changes.
+    """
+    commit = tree_commit(repo_root, commit_file)
     try:
         dirty: bool | None = bool(list_uncommitted_files(repo_root))
     except subprocess.CalledProcessError, OSError:

@@ -203,12 +203,13 @@ def _serialize_result_entry(result_node: Any, graph: FederatedGraph) -> dict[str
     runner = result_node.get_field("runner_file")
     if runner and runner != result_node.get_field("source_file"):
         entry["runner_file"] = runner
-    # Implements: REQ-d00323-F+G
-    # A result the current tree did not produce says why, so a reader does
-    # not take it for evidence about this tree. Absent for a fresh result.
-    stale = result_node.get_field("stale_reason")
-    if stale:
-        entry["stale_reason"] = stale
+    # Implements: REQ-d00323-T
+    # A result produced at another commit, or at an unknown one, says why, so
+    # a reader does not take it for evidence about this commit. Absent for a
+    # fresh result.
+    carried_reason = result_node.get_field("carried_reason")
+    if carried_reason:
+        entry["carried_reason"] = carried_reason
     # Implements: REQ-d00323-M
     # A Retained Result names the run that executed its test.
     retained_from = result_node.get_field("retained_from")
@@ -580,14 +581,14 @@ def _serialize_node_generic(node: Any, graph: FederatedGraph | None = None) -> d
             "classname": node.get_field("classname", ""),
         }
         # Implements: REQ-d00294-G
-        # Implements: REQ-d00323-F+G
+        # Implements: REQ-d00323-T
         for field_name in (
             "result_file",
             "result_line",
             "environment",
             "runner_file",
             "carried",
-            "stale_reason",
+            "carried_reason",
             # Implements: REQ-d00323-M
             "retained_from",
             "retained_reason",

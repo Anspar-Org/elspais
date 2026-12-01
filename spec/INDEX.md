@@ -222,14 +222,14 @@
 | REQ-d00300 | Viewer Remembered State                                       | dev-traceview-review.md | f794104b |
 | REQ-d00311 | Test Result Freshness                                         | dev-graph-core.md       | d21ac480 |
 | REQ-d00312 | Test Target Output Areas                                      | dev-graph-core.md       | a0788b2a |
-| REQ-d00313 | Served Graph Currency                                         | dev-traceview-review.md | 8822f2a7 |
+| REQ-d00313 | Served Graph Currency                                         | dev-traceview-review.md | 48ab3f43 |
 | REQ-d00314 | Concurrent Test Target Runs                                   | dev-graph-core.md       | 228b3b98 |
 | REQ-d00315 | Stale-Only Test Target Runs                                   | dev-graph-core.md       | f5931d33 |
 | REQ-d00316 | Record of the Test Targets a Run Executed                     | dev-graph-core.md       | c5639977 |
 | REQ-d00320 | Viewer Edit Controls State What They Do                       | dev-traceview-review.md | e8010396 |
 | REQ-d00321 | Static View Embedded Content                                  | dev-traceview-review.md | 736babc4 |
 | REQ-d00322 | Evidence Snapshot                                             | dev-graph-core.md       | 71339a95 |
-| REQ-d00323 | Carried Result Provenance                                     | dev-graph-core.md       | 8c396dce |
+| REQ-d00323 | Carried Result Provenance                                     | dev-graph-core.md       | 9a028d3d |
 | REQ-d00324 | Refusal of a Retired Configuration Value                      | dev-graph-config.md     | 530fb06a |
 | REQ-d00325 | Changelog Reason for a Saved Change                           | dev-graph-file-nodes.md | 4ebffc32 |
 | REQ-d00326 | Path-Shaped Skip Patterns                                     | dev-graph-config.md     | 797c3fe4 |
@@ -241,6 +241,7 @@
 | REQ-d00332 | Per-Test Attribution                                          | dev-graph-core.md       | a5224a66 |
 | REQ-d00333 | Per-Test Result Retention                                     | dev-graph-core.md       | dfdc1b1e |
 | REQ-d00334 | Line Coverage Reports                                         | dev-graph-core.md       | 621cf1f8 |
+| REQ-d00335 | Commit of a Tree                                              | dev-graph-core.md       | 637a00f9 |
 
 ## User Journeys
 

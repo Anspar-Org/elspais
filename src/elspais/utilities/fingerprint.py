@@ -357,6 +357,17 @@ def declared_inputs(
     return entries
 
 
+# Implements: REQ-d00311-R
+def probe_environment(repo_root: Path, target: Any) -> None:
+    """Run each environment probe *target* declares, once per process, as :func:`judge` does.
+
+    A build of a target's results calls it, so a served graph records what
+    the environment answered when it was built and notices when that
+    answer changes, which every later freshness judgement depends on.
+    """
+    declared_inputs(Path(repo_root).resolve(), target, _probe_cache)
+
+
 def compute_manifest(
     repo_root: Path,
     config: Any,
@@ -471,7 +482,8 @@ def start_run(repo_root: Path, config: Any, target_name: str) -> Path:
     folder = target_folder(root, config, target_name)
     empty_folder(folder)
     manifest = compute_manifest(root, config, target)
-    commit, dirty = commit_state(root)
+    # Implements: REQ-d00335-A
+    commit, dirty = commit_state(root, typed_config(config).scanning.test.source_commit_file)
     _write_fingerprint(
         folder,
         {
@@ -636,7 +648,7 @@ def results_present(repo_root: Path, config: Any, target: Any) -> bool:
     folder = target_folder(repo_root, config, target.name)
     if target.file_results and recorded_exit_status(folder) is not None:
         return True
-    # Implements: REQ-d00323-I
+    # Implements: REQ-d00323-U
     if target.coverage and (folder / target.coverage).is_file():
         return True
     # Implements: REQ-d00333-A
@@ -719,12 +731,12 @@ def describe_inputs(entries: list[str] | tuple[str, ...]) -> str:
     return f"{shown}{more}"
 
 
-# Implements: REQ-d00311-E+F, REQ-d00323-G
+# Implements: REQ-d00311-E+F
 def stale_reason(verdict: Freshness) -> str:
     """Return why a stale verdict is stale, in words a finding can quote.
 
-    The one wording of the reason, so the freshness finding and a failure
-    read from stale results say the same thing.
+    The one wording of the reason, so every finding about stale results
+    words it alike.
     """
     if verdict.reason == "no-fingerprint":
         return "no fingerprint was recorded for its results"
@@ -734,6 +746,39 @@ def stale_reason(verdict: Freshness) -> str:
         return f"its run failed after its command exited: {shown}{more}"
     when = "while it ran" if verdict.reason == "changed-during-run" else "since it ran"
     return f"inputs changed {when}: {describe_inputs(verdict.changed)}"
+
+
+# Implements: REQ-d00323-R+S+T+W
+def carried_reason(fingerprint: dict[str, Any] | None, described: str) -> str:
+    """Return why results a run recorded are carried in a report of commit *described*.
+
+    ``""`` where the run executed at the described commit: the results are
+    evidence about it, whatever the tree has gained or rewritten since. The
+    content of the tree plays no part; :func:`judge` answers that question.
+    """
+    if fingerprint is None:
+        return "no fingerprint records the commit its run executed at"
+    produced = str(fingerprint.get("commit") or "")
+    if not produced:
+        return "its run recorded no commit"
+    if not described:
+        return (
+            f"its run executed at commit {produced[:12]}, and the commit this report "
+            f"describes is unknown"
+        )
+    if produced != described:
+        return (
+            f"its run executed at commit {produced[:12]}, not at commit {described[:12]} "
+            f"that this report describes"
+        )
+    return ""
+
+
+def source_commit(repo_root: Path, config: Any) -> str:
+    """Return the commit of the tree at *repo_root*, by the project's declaration."""
+    from elspais.utilities.git import tree_commit
+
+    return tree_commit(Path(repo_root), typed_config(config).scanning.test.source_commit_file)
 
 
 #: The keys of a run reference: the commit, root and start that name a run.
