@@ -745,6 +745,7 @@ def _ingest_file_results(
     namespace: str,
     carried: bool,
     evidence_only: bool,
+    described: str,
 ) -> int:
     """Add the file-level result of each test file *target* scans.
 
@@ -753,12 +754,17 @@ def _ingest_file_results(
     anything else fails every file. Where no exit status is recorded, no
     file-level result is added, so the citations those files hold await a
     result. Returns the count of RESULT nodes added.
+
+    *described* is the commit this tree describes; a run recorded at another
+    commit, or at an unknown one, leaves its file-level results carried.
     """
     from elspais.graph.builder import UnreadArtifact
     from elspais.graph.parsers import ParsedContent
     from elspais.graph.parsers.results.registry import get_reporter
     from elspais.utilities.fingerprint import (
         FINGERPRINT_NAME,
+        carried_reason,
+        read_fingerprint,
         recorded_exit_status,
         run_in_progress,
         target_folder,
@@ -841,6 +847,11 @@ def _ingest_file_results(
             )
         return 0
 
+    # Implements: REQ-d00323-R+S+T
+    # The exit status is evidence about the commit its run executed at.
+    reason = carried_reason(read_fingerprint(area), described)
+    carried = carried or bool(reason)
+
     # Implements: REQ-d00329-C+D+E
     passed = status == 0
     failure = f"the command of target {target.name!r} exited with status {status}"
@@ -863,6 +874,7 @@ def _ingest_file_results(
                 "source_file": rel,
                 "match": "file",
                 "carried": carried,
+                "carried_reason": reason,
                 "target": target.name,
                 "line": None,
                 "root_line": None,
@@ -2288,6 +2300,7 @@ def _build_repository(
                         namespace=typed_config.project.namespace,
                         carried=fresh_targets is not None and target.name not in fresh_targets,
                         evidence_only=evidence_only,
+                        described=_described(),
                     )
 
     graph = builder.build()

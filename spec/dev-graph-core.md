@@ -1800,7 +1800,7 @@ U. The system SHALL treat the line coverage that a run measured as carried by th
 
 V. When the system reports a figure that carried line coverage contributes to, the system SHALL state why that line coverage is carried.
 
-W. The system SHALL reach the same carried judgement for a result whatever the files of the tree that the report reads hold.
+W. The system SHALL reach the same carried judgement for a result whatever the files of the tree that the report reads hold, other than a file the project declares to name the commit of that tree.
 
 X. The system SHALL judge the results of each federation member against the commit of the tree of that member.
 
@@ -1824,7 +1824,7 @@ Q gives line coverage the meaning REQ-d00254-I gives results: what a run did not
 
 - 2026-10-14 | - | - | Michael Lewis (<michael@anspar.org>) | TOOL-157: line coverage of a test target that a run did not execute is carried (Q)
 
-*End* *Carried Result Provenance* | **Hash**: 776d3aff
+*End* *Carried Result Provenance* | **Hash**: 9a028d3d
 
 ## REQ-d00335: Commit of a Tree
 

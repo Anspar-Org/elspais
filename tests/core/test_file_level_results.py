@@ -620,3 +620,84 @@ def test_evidence_write_names_a_file_level_target_rather_than_leaving_it_out(
     err = capsys.readouterr().err
     assert "file-level result" in err and _LAYOUT in err
     assert not (tmp_path / "test-evidence").exists()
+
+
+# ---------------------------------------------------------------------------
+# The commit a file-level result was produced at
+# ---------------------------------------------------------------------------
+
+
+def _record_status(root: Path, exit_status: int) -> None:
+    from elspais.utilities.fingerprint import finish_run, start_run
+
+    config = _typed_config(root)
+    start_run(root, config, "scripts")
+    finish_run(root, config, "scripts", exit_status=exit_status)
+
+
+def _file_provenance(graph) -> dict[str, tuple[str, bool, str]]:
+    """Each file-level RESULT as ``{id: (status, carried, carried_reason)}``."""
+    return {
+        r.id: (r.get_field("status"), bool(r.get_field("carried")), r.get_field("carried_reason"))
+        for r in graph.iter_by_kind(NodeKind.RESULT)
+        if r.get_field("match") == "file"
+    }
+
+
+_FILE_RESULT_IDS = {
+    make_file_result_id("REQ", "scripts", _LAYOUT),
+    make_file_result_id("REQ", "scripts", _NAMES),
+}
+
+
+# Verifies: REQ-d00323-R
+def test_a_file_level_result_produced_at_the_described_commit_is_not_carried(tmp_path: Path):
+    from tests.core.graph_test_helpers import commit_tree
+
+    _write_project(tmp_path, layout_ok=True)
+    commit_tree(tmp_path)
+    _record_status(tmp_path, 0)
+
+    graph, _config = _build(tmp_path)
+
+    assert _file_provenance(graph) == dict.fromkeys(_FILE_RESULT_IDS, ("passed", False, ""))
+
+
+# Verifies: REQ-d00323-R+T
+def test_a_file_level_result_produced_at_another_commit_is_carried_and_names_both(
+    tmp_path: Path,
+):
+    """HEAD moves with no change to any file, so only provenance can carry it."""
+    from tests.core.graph_test_helpers import advance_commit, commit_tree
+
+    _write_project(tmp_path, layout_ok=True)
+    produced = commit_tree(tmp_path)
+    _record_status(tmp_path, 1)
+    described = advance_commit(tmp_path)
+
+    graph, _config = _build(tmp_path)
+    found = _file_provenance(graph)
+
+    assert set(found) == _FILE_RESULT_IDS
+    for status, carried, reason in found.values():
+        assert (status, carried) == ("failed", True)
+        assert produced[:12] in reason
+        assert described[:12] in reason
+
+
+# Verifies: REQ-d00323-S+T
+def test_a_file_level_result_is_carried_where_the_commit_is_unknown(tmp_path: Path):
+    """A tree outside any checkout names no commit, and its run recorded none."""
+    from elspais.utilities.git import tree_commit
+
+    _write_project(tmp_path, layout_ok=True)
+    assert tree_commit(tmp_path) == ""
+    _record_status(tmp_path, 1)
+
+    graph, _config = _build(tmp_path)
+    found = _file_provenance(graph)
+
+    assert set(found) == _FILE_RESULT_IDS
+    for status, carried, reason in found.values():
+        assert (status, carried) == ("failed", True)
+        assert reason
