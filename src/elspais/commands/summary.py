@@ -453,7 +453,7 @@ def _cell(level_row: dict, key: str, carry: str = "") -> str:
     if spec.dimension == "verified":
         cell += carry
     # Implements: REQ-d00323-J
-    # A line figure made only of coverage the current tree did not produce
+    # A line figure made only of coverage produced at another commit
     # is marked as a carried Passing figure is, and footnoted below.
     if spec.dimension in LINE_DIMENSIONS and level_row.get("code_tested_carried"):
         cell += "*"
@@ -693,7 +693,7 @@ def retained_lines(data: dict) -> list[str]:
 
 
 #: The footnote a carried line figure points at (REQ-d00323-J).
-_CARRIED_LINES_NOTE = "line coverage from a run the current tree did not produce (stale)"
+_CARRIED_LINES_NOTE = "line coverage from a run at another commit or an unknown one"
 
 
 def _carried_lines(data: dict) -> bool:

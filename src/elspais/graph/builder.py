@@ -7298,10 +7298,11 @@ class GraphBuilder:
             # Implements: REQ-d00294-G
             "runner_file": data.get("runner_file"),
             "carried": data.get("carried", False),
-            # Implements: REQ-d00323-G
-            # Why the results of this result's target are stale, where they
-            # are. Empty for results the current tree produced.
-            "stale_reason": data.get("stale_reason", ""),
+            # Implements: REQ-d00323-T
+            # Why the results of this result's target are carried by the
+            # commit their run executed at. Empty for results produced at the
+            # commit the report describes.
+            "carried_reason": data.get("carried_reason", ""),
             # Implements: REQ-d00323-L+M
             # The run that executed the test of a Retained Result, and why a
             # later run retained it. Absent for every other result.

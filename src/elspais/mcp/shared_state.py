@@ -538,8 +538,8 @@ def rebuild_shared_graph(
 
     working_dir = state["working_dir"]
     # Implements: REQ-d00311-R
-    # A rebuild judges each target's results again, so it probes the
-    # environment again rather than reading what an earlier build saw.
+    # A rebuild probes each target's environment again rather than reading
+    # what an earlier build saw, so later freshness judgements use it.
     forget_probes()
     if probes:
         remember_probes(probes)

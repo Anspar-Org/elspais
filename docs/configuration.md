@@ -336,6 +336,17 @@ concurrency = 1
 # names no snapshot.
 # evidence = "test-evidence"
 
+# source_commit_file names a file, from the repository root, that holds the
+# commit the tree was made from. Where the tree holds it, it names the commit
+# a run records and the commit a report describes, in place of git's HEAD; a
+# result is carried when its run executed at a commit other than the one the
+# report describes, or at an unknown one. Declare it where a pipeline gives the
+# tree a history of its own making, or extracts it with no history, and writes
+# the source commit into this file. The file must hold one full commit name;
+# anything else leaves the commit unknown. Empty (the default) declares none,
+# and git's HEAD names the commit.
+# source_commit_file = ".source-commit"
+
 # baseline says how `elspais baseline fetch` obtains a packed Baseline Run: a
 # recorded run of each target, packed by `elspais baseline pack` in a tree
 # identical to a commit. fetch_command runs from the repository root and

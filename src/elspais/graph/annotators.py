@@ -769,19 +769,19 @@ def _compute_code_tested(
     # count that means both.
     file_coverage: dict[str, dict[int, int]] = {}
     has_any_contexts = False
-    # Implements: REQ-d00323-I+J+K
-    # Carried when every measured file's coverage is stale; the first reason
+    # Implements: REQ-d00323-J+U+V
+    # Carried when every measured file's coverage is carried; the first reason
     # met is the one a report states.
-    stale_reasons: list[str] = []
+    carried_reasons: list[str] = []
     any_fresh = False
     for fid in lines_by_file:
         fn = files[fid]
         lc = fn.get_field("line_coverage")
         if lc is not None:
             file_coverage[fid] = lc
-            reason = fn.get_field("line_coverage_stale_reason") or ""
+            reason = fn.get_field("line_coverage_carried_reason") or ""
             if reason:
-                stale_reasons.append(reason)
+                carried_reasons.append(reason)
             if not _coverage_carried(fn):
                 any_fresh = True
         if fn.get_field("line_contexts"):
@@ -815,18 +815,18 @@ def _compute_code_tested(
         has_measurement=has_any_coverage,
         has_contexts=has_any_contexts,
         carried=has_any_coverage and not any_fresh,
-        stale_reason=stale_reasons[0] if stale_reasons else "",
+        carried_reason=carried_reasons[0] if carried_reasons else "",
     )
 
 
-# Implements: REQ-d00323-I+J
+# Implements: REQ-d00323-J+U
 def _coverage_carried(file_node: Any) -> bool:
-    """Whether every line measurement a FILE node holds is one the current tree did not produce.
+    """Whether every line measurement a FILE node holds is carried coverage.
 
-    A file holding stale coverage beside lines this run measured executing
-    is not carried, though its stale part is still reported.
+    A file holding carried coverage beside lines this run measured executing
+    is not carried, though its carried part is still reported.
     """
-    return bool(file_node.get_field("line_coverage_stale_reason")) and not file_node.get_field(
+    return bool(file_node.get_field("line_coverage_carried_reason")) and not file_node.get_field(
         "line_coverage_fresh"
     )
 
@@ -1173,9 +1173,9 @@ def _compute_lcov_tested(
     has_failures = False
     failing_labels: set[str] = set()
 
-    # Implements: REQ-d00323-I+J
-    # The credit is carried when every file it was taken from holds line
-    # coverage the current tree did not produce.
+    # Implements: REQ-d00323-J+U
+    # The credit is carried when every file it was taken from holds carried
+    # line coverage.
     credited_files = {rel for lines in direct_lines.values() for rel, _ in lines} | {
         rel for rel, _ in blanket_lines
     }

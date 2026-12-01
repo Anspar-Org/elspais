@@ -1350,11 +1350,11 @@ function buildJourneyCardHtml(nodeId, data, collapsed) {
                 if (r.runner_file) {
                     html += '<span class="result-environment" title="File that executed this result">run by ' + escapeHtml(r.runner_file) + '</span>';
                 }
-                {# Implements: REQ-d00323-F+G #}
-                // A result the current tree did not produce is marked, with
-                // the reason its results are stale.
-                if (r.stale_reason) {
-                    html += '<span class="result-stale" title="' + escapeAttr(r.stale_reason) + '">stale</span>';
+                {# Implements: REQ-d00323-T #}
+                // A carried result is marked, with the reason it is
+                // carried.
+                if (r.carried_reason) {
+                    html += '<span class="result-stale" title="' + escapeAttr(r.carried_reason) + '">carried</span>';
                 }
                 {# Implements: REQ-d00323-M #}
                 // A Retained Result names the run that executed its test.
@@ -1842,9 +1842,9 @@ function renderAssertionResults(panel, reqId, label, data) {
         if (r.runner_file) {
             html += '<span class="result-environment" title="File that executed this result">run by ' + escapeHtml(r.runner_file) + '</span>';
         }
-        {# Implements: REQ-d00323-F+G #}
-        if (r.stale_reason) {
-            html += '<span class="result-stale" title="' + escapeAttr(r.stale_reason) + '">stale</span>';
+        {# Implements: REQ-d00323-T #}
+        if (r.carried_reason) {
+            html += '<span class="result-stale" title="' + escapeAttr(r.carried_reason) + '">carried</span>';
         }
         {# Implements: REQ-d00323-M #}
         if (r.retained_from) {

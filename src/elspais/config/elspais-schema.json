@@ -1318,6 +1318,11 @@
           "default": "",
           "title": "Evidence",
           "type": "string"
+        },
+        "source_commit_file": {
+          "default": "",
+          "title": "Source Commit File",
+          "type": "string"
         }
       },
       "title": "TestScanningConfig",

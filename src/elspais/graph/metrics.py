@@ -277,9 +277,9 @@ class LineCoverage:
             attribution figure can be computed for any requirement
             (REQ-d00258-W).
         carried: Whether every measurement behind these lines is line
-            coverage the current tree did not produce (REQ-d00323-I+J).
-        stale_reason: Why stale line coverage contributing here is stale,
-            where any does (REQ-d00323-K); empty otherwise.
+            coverage the report's commit did not produce (REQ-d00323-J+U).
+        carried_reason: Why carried line coverage contributing here is
+            carried, where any does (REQ-d00323-V); empty otherwise.
     """
 
     total_lines: int = 0
@@ -288,7 +288,7 @@ class LineCoverage:
     has_measurement: bool = False
     has_contexts: bool = False
     carried: bool = False
-    stale_reason: str = ""
+    carried_reason: str = ""
 
     @property
     def has_attribution(self) -> bool:

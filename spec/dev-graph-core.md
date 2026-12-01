@@ -1766,17 +1766,17 @@ D. Where a run names the test targets that ran fresh, the system SHALL treat as 
 
 E. When the system states how many test targets with results were carried, the system SHALL count each test target of each federation member separately.
 
-F. The system SHALL treat as carried every result of a test target whose results the judgement under REQ-d00311 reports as stale.
+F. <RETIRED> Superseded by REQ-d00323-R+S.
 
-G. When the system reports a failed result that is carried because the results of its test target are stale, the system SHALL state why those results are stale.
+G. <RETIRED> Superseded by REQ-d00323-T.
 
 H. When an ingested result is carried, the system SHALL state how many test targets with results were carried.
 
-I. The system SHALL treat as carried the line coverage of a test target whose results the judgement under REQ-d00311 reports as stale.
+I. <RETIRED> Superseded by REQ-d00323-U.
 
 J. When every line coverage that contributes to a figure is carried, the system SHALL mark that figure as carried.
 
-K. When the system reports a figure that carried line coverage contributes to, the system SHALL state why that line coverage is stale.
+K. <RETIRED> Superseded by REQ-d00323-V.
 
 L. The system SHALL treat every *Retained Result* as carried.
 
@@ -1790,15 +1790,29 @@ P. When the results of a test target include a *Retained Result*, the system SHA
 
 Q. The system SHALL treat as carried the line coverage of a test target that a run did not execute.
 
+R. The system SHALL treat as carried every result that a run produced at a commit other than the commit the report describes.
+
+S. The system SHALL treat as carried every result whose producing commit, or the commit the report describes, is unknown.
+
+T. When the system reports a failed result that is carried because of the commit it was produced at, the system SHALL state why that result is carried.
+
+U. The system SHALL treat the line coverage that a run measured as carried by the same rule of commits that it applies to the results of that run.
+
+V. When the system reports a figure that carried line coverage contributes to, the system SHALL state why that line coverage is carried.
+
+W. The system SHALL reach the same carried judgement for a result whatever the files of the tree that the report reads hold.
+
+X. The system SHALL judge the results of each federation member against the commit of the tree of that member.
+
 ### Rationale
 
 The carried mark exists for the reader who must not mistake old evidence for new. A figure built from carried results and shown without the mark makes that mistake for them, so the mark follows the evidence wherever the evidence is counted. C names the conducted case because a requirement credited only through the requirements that refine it has no results of its own, and the mark must not depend on where the results are attached.
 
 A run of the invoking repository's test targets executes no target of another member, so a selection of fresh targets cannot have made another member's results fresh. Two members can each declare a target with the same name, so E keeps two targets from being counted as one.
 
-A result whose fingerprint judgement is stale was produced by a tree other than the one being reported on, whatever the invocation selected, so F counts it as carried and every surface that marks carried evidence marks it. Carried evidence keeps its verdict (REQ-d00254-I): a stale failing result is a failure that the current tree has not run again, and it is never read as a pass. G gives the reason beside the failure, because a reader who reruns the target clears it and a reader who does not must know the failure may describe a tree that no longer exists. H states the count on every run that holds carried results, because staleness reaches a run that selected nothing as well as a selective one.
+R and S decide carried by provenance. A report describes one commit, and a result is evidence about that commit exactly when its run executed in a tree made from it. Whether an input file changed since the run answers a different question, and a build changes files without changing the commit: dependency resolution rewrites a lock file during a run, a toolchain generates files inside the tree, a run downloads a tool into it, and a pipeline writes bookkeeping files beside the source. Judged by content, a result produced at the described commit reads as carried in every one of those trees, so the carried mark stops telling old evidence from new. W states that property. The content judgement keeps its own jobs: it decides what a stale-only run executes (REQ-d00315), and `tests.results_stale` reports it as a finding of its own. S counts a result as carried where provenance cannot be established, because a mark that is missing in error is the mistake the mark exists to prevent. How a run records its commit, and how a report learns the commit of the tree it reads, is REQ-d00335. Carried evidence keeps its verdict (REQ-d00254-I): a carried failing result is a failure that the described commit has not run again, and it is never read as a pass. T gives the reason beside the failure, naming the commits, so a reader can tell a result from another commit from one whose commit nobody recorded. H states the count on every run that holds carried results, because provenance reaches a run that selected nothing as well as a selective one. X applies the rule to every member of a federation, each against its own tree, so a report rooted in a consumer renders a library's results by the rule that library's own report applies.
 
-A test target's line coverage is measured by the same run as its results, so it is stale exactly when they are. I, J and K apply the rule for results to the figures line coverage makes -- the executed lines, and the *Assertion* credit taken from them: a figure built only from line coverage the current tree did not produce is marked, and a report of it says why the coverage is stale.
+A test target's line coverage is measured by the same run as its results, so it is carried exactly when they are. U, J and V apply the rule for results to the figures line coverage makes -- the executed lines, and the *Assertion* credit taken from them: a figure built only from line coverage measured at another commit, or at an unknown one, is marked, and a report of it says why the coverage is carried.
 
 A *Retained Result* describes a tree other than the one being reported on, whatever reason the runner gives for keeping it, so L carries it. M lets a reader judge whether to trust it. It names the run that executed the test, by the tree that run executed in and the time it started, however many later runs retained the result in turn. O states both counts for each target, so a reader can tell a target that ran a few tests from one that ran them all, and a run that executed none of a target's tests from one that executed the target in full. N applies the same rule to line coverage, because the earlier run measured that coverage on another tree.
 
@@ -1810,7 +1824,46 @@ Q gives line coverage the meaning REQ-d00254-I gives results: what a run did not
 
 - 2026-10-14 | - | - | Michael Lewis (<michael@anspar.org>) | TOOL-157: line coverage of a test target that a run did not execute is carried (Q)
 
-*End* *Carried Result Provenance* | **Hash**: 8c396dce
+*End* *Carried Result Provenance* | **Hash**: 776d3aff
+
+## REQ-d00335: Commit of a Tree
+
+**Level**: dev | **Status**: Draft | **Implements**: -
+**Refines**: REQ-d00323
+
+A run of a test target and a report that reads its results each need the commit their tree was made from. A tree that version control checked out names that commit. A tree whose history was made for another purpose, or a tree copied out of an artifact with no history at all, names it in a file.
+
+### Assertions
+
+A. The system SHALL record, with each run of a test target, the commit of the tree that the run executed in.
+
+B. A project SHALL be able to declare a file, relative to the root of its tree, that names the commit the tree was made from.
+
+C. Where a project declares that file and the tree holds it, the system SHALL take the commit of the tree from that file.
+
+D. If the declared file holds anything other than one full commit name, then the system SHALL treat the commit of the tree as unknown.
+
+E. Where the tree holds no declared file, the system SHALL take the commit of the tree from version control, only when that commit holds the root directory of the tree.
+
+F. Where neither a declared file nor version control names the commit of a tree, the system SHALL treat the commit of the tree as unknown.
+
+G. The system SHALL take the commit a report describes by the rule that it takes the commit a run executed in, over the tree that the report reads.
+
+### Rationale
+
+Whether a result is carried turns on two commits: the one its run executed at, and the one the report describes (REQ-d00323-R+S). Both are taken by one rule, G, so a run and a report over the same tree always agree.
+
+Three kinds of tree occur. A plain checkout has a version-control history, and its HEAD is the commit. A pipeline that builds an image of a project can give the image a history of its own making, so its HEAD names a commit that no source history holds; the pipeline writes the real commit into a file at the root of the tree instead. A tree extracted from such an artifact has no history at all, and carries the same file. B and C let the project say where that file is, and C prefers it to version control where both exist, because a tree that holds the file is one whose history cannot be trusted to name its commit. A tree without the file falls back to version control, so a project declares the file once and every plain checkout of it still works.
+
+The file is declared in the project's own configuration rather than named by the tool, because its name belongs to the pipeline that writes it. A variable of the process environment cannot serve: one report reads several federation members, each a tree with its own commit, and one process environment names one value for all of them.
+
+D treats a file that holds no commit name as naming no commit, rather than falling back to version control: the file's presence says the history is not the source, so a history read in its place would name the wrong commit with confidence.
+
+E reads version control only where the commit it names holds the root of the tree. A tree extracted into a directory inside another repository's checkout has no history of its own, and version control asked from inside it answers with the enclosing repository's commit, which says nothing about the extracted tree.
+
+F leaves the commit unknown rather than guessing, and a result whose commit is unknown is carried (REQ-d00323-S).
+
+*End* *Commit of a Tree* | **Hash**: 637a00f9
 
 ## REQ-d00327: Origin of a Recorded Source Path
 

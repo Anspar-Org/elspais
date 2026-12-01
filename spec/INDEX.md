@@ -229,7 +229,7 @@
 | REQ-d00320 | Viewer Edit Controls State What They Do                       | dev-traceview-review.md | e8010396 |
 | REQ-d00321 | Static View Embedded Content                                  | dev-traceview-review.md | 736babc4 |
 | REQ-d00322 | Evidence Snapshot                                             | dev-graph-core.md       | 71339a95 |
-| REQ-d00323 | Carried Result Provenance                                     | dev-graph-core.md       | 8c396dce |
+| REQ-d00323 | Carried Result Provenance                                     | dev-graph-core.md       | 776d3aff |
 | REQ-d00324 | Refusal of a Retired Configuration Value                      | dev-graph-config.md     | 530fb06a |
 | REQ-d00325 | Changelog Reason for a Saved Change                           | dev-graph-file-nodes.md | 4ebffc32 |
 | REQ-d00326 | Path-Shaped Skip Patterns                                     | dev-graph-config.md     | 797c3fe4 |
@@ -241,6 +241,7 @@
 | REQ-d00332 | Per-Test Attribution                                          | dev-graph-core.md       | a5224a66 |
 | REQ-d00333 | Per-Test Result Retention                                     | dev-graph-core.md       | dfdc1b1e |
 | REQ-d00334 | Line Coverage Reports                                         | dev-graph-core.md       | 621cf1f8 |
+| REQ-d00335 | Commit of a Tree                                              | dev-graph-core.md       | 637a00f9 |
 
 ## User Journeys
 

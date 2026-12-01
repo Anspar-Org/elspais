@@ -1040,12 +1040,12 @@ class LineAggregate:
     req_with_attribution: int = 0
     has_measurement: bool = False
     has_contexts: bool = False
-    # Implements: REQ-d00323-J+K
+    # Implements: REQ-d00323-J+V
     # Whether a measured requirement's lines came from fresh coverage, and
-    # from carried coverage, and why carried coverage is stale.
+    # from carried coverage, and why carried coverage is carried.
     measured_fresh: bool = False
     measured_carried: bool = False
-    stale_reason: str = ""
+    carried_reason: str = ""
 
     @property
     def carried(self) -> bool:
@@ -1093,8 +1093,8 @@ def _accumulate_lines(agg: LineAggregate, lines: LineCoverage) -> None:
             agg.measured_carried = True
         else:
             agg.measured_fresh = True
-    if lines.stale_reason and not agg.stale_reason:
-        agg.stale_reason = lines.stale_reason
+    if lines.carried_reason and not agg.carried_reason:
+        agg.carried_reason = lines.carried_reason
 
 
 # Implements: REQ-d00254-B
@@ -1451,7 +1451,7 @@ def collect_coverage(
     # Implements: REQ-d00254-I, REQ-d00323-E+H
     # Carry-forward provenance: the distinct result targets and how many of
     # them are carried. It is stated for a selective run, and for any run
-    # holding a carried result -- results its tree did not produce are
+    # holding a carried result -- results produced at another commit are
     # carried whatever was selected. Otherwise it is omitted, so a run whose
     # every result is its own states nothing about carrying in any format.
     from elspais.graph.GraphNode import parse_structural_id

@@ -10,7 +10,7 @@ the returned FederatedGraph as `render_fresh_targets` for the renderer.
 from pathlib import Path
 
 from elspais.graph.GraphNode import NodeKind
-from tests.core.graph_test_helpers import record_run
+from tests.core.graph_test_helpers import commit_tree, record_run
 
 _SPEC = """\
 ### REQ-p00001: Test Req
@@ -36,8 +36,8 @@ def _make_two_target_project(tmp_path: Path) -> Path:
     """Build an on-disk project with two [[scanning.test.targets]] entries.
 
     Each target ("a", "b") has its own results directory with a single
-    passing JUnit XML file, recorded as a run of the tree, so build_graph()
-    ingests two fresh RESULT nodes, one per target.
+    passing JUnit XML file, recorded as a run at the tree's commit, so
+    build_graph() ingests two fresh RESULT nodes, one per target.
     """
     project = tmp_path / "project"
     (project / "spec").mkdir(parents=True)
@@ -71,7 +71,9 @@ match = "aggregate"
 """,
         encoding="utf-8",
     )
-    # Each target's results come from a run of this tree, so they are fresh.
+    # Each target's results come from a run at the commit of this tree, so
+    # they are fresh.
+    commit_tree(project)
     record_run(project, "a", {"TEST-a.xml": _JUNIT_TEMPLATE.format(name="a")})
     record_run(project, "b", {"TEST-b.xml": _JUNIT_TEMPLATE.format(name="b")})
     return project

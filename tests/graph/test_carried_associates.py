@@ -12,7 +12,6 @@ declares ``b`` and the associate ``z``.
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -20,7 +19,7 @@ import pytest
 from elspais.graph.aggregation import collect_coverage
 from elspais.graph.factory import build_graph
 from elspais.graph.GraphNode import NodeKind, parse_structural_id
-from tests.core.graph_test_helpers import record_run
+from tests.core.graph_test_helpers import commit_tree, record_run
 
 _SPEC = """\
 # Requirements
@@ -140,9 +139,9 @@ def _make_repo(
     (root / ".elspais.toml").write_text(
         _CONFIG.format(name=name, ns=ns, second=second, extra=extra), encoding="utf-8"
     )
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    # Each target's results come from a run of this tree, so they are fresh
-    # and only the fresh-target selection carries any of them.
+    commit_tree(root)
+    # Each target's results come from a run at the commit of this tree, so
+    # they are fresh and only the fresh-target selection carries any of them.
     for target, test in zip(("a", second), tests, strict=True):
         record_run(
             root, target, {"results.xml": _RESULTS.format(suite=f"{name}-{target}", test=test)}
