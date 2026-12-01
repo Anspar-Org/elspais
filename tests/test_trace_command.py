@@ -26,7 +26,7 @@ from elspais.commands.trace import (
 )
 from elspais.graph.aggregation import MEASURES
 from elspais.graph.values import figure_cell
-from tests.core.graph_test_helpers import record_run
+from tests.core.graph_test_helpers import commit_tree, record_run
 
 
 def _trace_rows(content: str) -> list[dict]:
@@ -941,7 +941,8 @@ def two_target_project(tmp_path):
     )
 
     (project / ".elspais.toml").write_text(_TWO_TARGET_CONFIG, encoding="utf-8")
-    # The results come from a run of this tree, so they are fresh.
+    # The results come from a run at the commit of this tree, so they are fresh.
+    commit_tree(project)
     record_run(
         project, "a", {"results.xml": _JUNIT_ONE_PASSING.format(suite="suite-a", name="test_a")}
     )
@@ -974,7 +975,8 @@ def no_result_target_project(tmp_path):
     # Consequently, the results glob of target 'b' matches nothing.
 
     (project / ".elspais.toml").write_text(_TWO_TARGET_CONFIG, encoding="utf-8")
-    # The results come from a run of this tree, so they are fresh.
+    # The results come from a run at the commit of this tree, so they are fresh.
+    commit_tree(project)
     record_run(
         project, "a", {"results.xml": _JUNIT_ONE_PASSING.format(suite="suite-a", name="test_a")}
     )
@@ -1000,7 +1002,8 @@ def skipped_result_target_project(tmp_path):
     )
 
     (project / ".elspais.toml").write_text(_TWO_TARGET_CONFIG, encoding="utf-8")
-    # The results come from a run of this tree, so they are fresh.
+    # The results come from a run at the commit of this tree, so they are fresh.
+    commit_tree(project)
     record_run(
         project, "a", {"results.xml": _JUNIT_ONE_PASSING.format(suite="suite-a", name="test_a")}
     )
@@ -1176,7 +1179,8 @@ def marker_verified_project(tmp_path):
     )
 
     (project / ".elspais.toml").write_text(_MARKER_VERIFIED_CONFIG, encoding="utf-8")
-    # The results come from a run of this tree, so they are fresh.
+    # The results come from a run at the commit of this tree, so they are fresh.
+    commit_tree(project)
     record_run(
         project, "a", {"results.xml": _JUNIT_ONE_PASSING.format(suite="suite-a", name="test_a")}
     )
@@ -1266,8 +1270,9 @@ def code_tested_no_attribution_project(tmp_path):
     )
 
     (project / ".elspais.toml").write_text(_CODE_TESTED_CONFIG, encoding="utf-8")
-    # The coverage comes from a run of this tree, so it is fresh.
+    # The coverage comes from a run at the commit of this tree, so it is fresh.
     lcov = "SF:src/main.py\nDA:1,1\nDA:2,1\nDA:3,1\nDA:4,1\nLF:4\nLH:4\nend_of_record\n"
+    commit_tree(project)
     record_run(project, "a", {"lcov.info": lcov})
     return project
 
@@ -1298,7 +1303,7 @@ def code_tested_context_carrying_project(tmp_path):
         ),
         encoding="utf-8",
     )
-    # The coverage comes from a run of this tree, so it is fresh.
+    # The coverage comes from a run at the commit of this tree, so it is fresh.
     coverage = json.dumps(
         {
             "files": {
@@ -1316,6 +1321,7 @@ def code_tested_context_carrying_project(tmp_path):
             }
         }
     )
+    commit_tree(project)
     record_run(project, "a", {"coverage.json": coverage})
     return project
 
@@ -1345,7 +1351,8 @@ def marker_carried_project(tmp_path):
     )
 
     (project / ".elspais.toml").write_text(_TWO_TARGET_CONFIG, encoding="utf-8")
-    # The results come from a run of this tree, so they are fresh.
+    # The results come from a run at the commit of this tree, so they are fresh.
+    commit_tree(project)
     record_run(
         project, "a", {"results.xml": _JUNIT_ONE_PASSING.format(suite="suite-a", name="test_a")}
     )
@@ -1633,7 +1640,8 @@ def tested_breakdown_project(tmp_path):
         )
 
     (project / ".elspais.toml").write_text(_BREAKDOWN_CONFIG, encoding="utf-8")
-    # The results come from a run of this tree, so they are fresh.
+    # The results come from a run at the commit of this tree, so they are fresh.
+    commit_tree(project)
     record_run(project, "a", {"results.xml": _BREAKDOWN_JUNIT})
     return project
 

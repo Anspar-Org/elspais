@@ -145,7 +145,8 @@ def pack(repo_root: Path, config: Any, targets: list[str], out: Path) -> dict[st
             f"the tree holds changes no commit holds ({shown}{more}); a Baseline Run "
             f"is a run of a tree identical to a commit"
         )
-    head, _dirty = commit_state(root)
+    # Implements: REQ-d00335-G
+    head, _dirty = commit_state(root, config.scanning.test.source_commit_file)
     if not head:
         reasons.append("git names no commit for the tree")
     if not targets:

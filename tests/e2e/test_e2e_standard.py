@@ -2821,6 +2821,81 @@ class TestServedGraphReadsResultsWrittenWhileServing:
         assert not self._names_stub(after["tests.run_in_progress"])
         assert self._served_by(project) == serving, "the daemon was replaced, not refreshed"
 
+    @classmethod
+    def _record_stub_run(cls, project) -> None:
+        """Record a run of the stub target at the commit the project is at now."""
+        started = run_elspais("fingerprint", "start", "stub", cwd=project)
+        assert started.returncode == 0, started.stderr
+        (project / ".results" / "stub" / "test-results.json").write_text(
+            json.dumps(
+                {
+                    "created_at": "fixture",
+                    "summary": {"passed": 1, "failed": 0, "total": 1},
+                    "tests": [
+                        {"nodeid": "test_stub::test_ok", "outcome": "passed", "duration": 0.001}
+                    ],
+                }
+            )
+        )
+        finished = run_elspais("fingerprint", "finish", "stub", cwd=project)
+        assert finished.returncode == 0, finished.stderr
+
+    @staticmethod
+    def _summary(project) -> dict:
+        out = run_elspais("summary", "--format", "json", cwd=project)
+        assert out.returncode == 0, f"stdout={out.stdout!r} stderr={out.stderr!r}"
+        return json.loads(out.stdout)
+
+    @classmethod
+    def _await_summary(cls, project, condition, what: str) -> dict:
+        """Ask until *condition* holds of a summary the daemon answered."""
+        import time
+
+        deadline = time.monotonic() + 15
+        data = cls._summary(project)
+        while not condition(data) and time.monotonic() < deadline:
+            time.sleep(0.5)
+            data = cls._summary(project)
+        assert condition(data), f"{what}: {json.dumps(data, indent=1)}"
+        assert data["graph_source"]["type"] != "local", "the summary was not served by a daemon"
+        return data
+
+    # Verifies: REQ-d00313-E
+    def test_a_commit_made_while_serving_carries_the_results_the_same_daemon_read(self, project):
+        from tests.core.graph_test_helpers import advance_commit
+
+        self._record_stub_run(project)
+        serving = self._served_by(project)
+        self._await(
+            project,
+            lambda c: not c["tests.results"]["message"].startswith("No results ingested"),
+            "the recorded run was never read",
+        )
+        fresh = self._await_summary(
+            project,
+            lambda d: not d.get("carried_result_targets"),
+            "a result produced at the served commit was reported as carried",
+        )
+        port = fresh["graph_source"]["port"]
+
+        advance_commit(project)
+        carried = self._await_summary(
+            project,
+            lambda d: d.get("carried_result_targets") == 1,
+            "a commit made while serving left the results reported as fresh",
+        )
+        assert carried["total_result_targets"] == 1
+        assert carried["graph_source"]["port"] == port
+
+        # A run at the new commit makes the results fresh again, for later tests.
+        self._record_stub_run(project)
+        self._await_summary(
+            project,
+            lambda d: not d.get("carried_result_targets"),
+            "a run recorded at the new commit was reported as carried",
+        )
+        assert self._served_by(project) == serving, "the daemon was replaced, not refreshed"
+
 
 # ===================================================================
 # Group 7: the line coverage reports a finished run leaves

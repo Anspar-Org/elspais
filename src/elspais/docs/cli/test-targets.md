@@ -73,19 +73,52 @@ the tree of the repository naming it is stale, and the finding names the
 snapshot directory. A federation member's snapshot is judged against that
 member's tree.
 
-Every report that reads results applies the same judgement. A result of a
-target whose results are stale was produced by a tree other than the one
-being reported on, so it is **carried** whatever the invocation selected:
-`trace` marks the figure it makes `(baseline)`, `summary` counts its target
-among the carried ones, and `tests.results` states how many results are
-stale. A stale failure is still a failure, and its finding states why the
-results are stale. Run the target again to replace it.
+Freshness decides what a `--stale-only` run executes and what
+`tests.results_stale` reports. It does not decide what a report marks
+**carried**. That is decided by provenance: a report describes the commit of
+the tree it reads, and a result is carried when its run executed at another
+commit, or when either commit is unknown. A result produced at the described
+commit is not carried, whatever files the tree has gained or rewritten since:
+a lock file dependency resolution rewrote, files a toolchain generated, a tool
+a run downloaded, bookkeeping files a pipeline wrote. A carried result is
+marked wherever it is counted: `trace` marks the figure it makes `(baseline)`,
+`summary` counts its target among the carried ones, and `tests.results`
+states how many failures are carried. A carried failure is still a failure,
+and its finding states why it is carried, naming the commit its run executed
+at and the commit the report describes. Run the target again at the
+described commit to replace it.
 
 The target's line coverage is measured by the same run, so it is carried by
 the same rule. A line figure made only of carried coverage is marked the same
 way -- `(baseline)` in a `trace` cell, `*` in a `summary` cell with a footnote
--- and `code.code_tested` states why the coverage is stale. So does the
+-- and `code.code_tested` states why the coverage is carried. So does the
 `lcov_tested` credit taken from it.
+
+### The commit of a tree
+
+A run records the commit of the tree it executed in, and a report takes the
+commit it describes from the tree it reads, by one rule:
+
+1. Where `[scanning.test] source_commit_file` names a file and the tree holds
+   it, the file names the commit. It must hold one full commit name (40 or 64
+   hexadecimal characters); anything else leaves the commit unknown.
+2. Otherwise git's `HEAD` names it, where that commit holds the root of the
+   tree. A tree extracted into an untracked directory of another checkout has
+   no commit of its own, and git's answer there would be the enclosing
+   checkout's.
+3. Otherwise the commit is unknown, and every result read from that tree is
+   carried.
+
+Declare `source_commit_file` where a pipeline builds the tree with a history
+of its own making, or extracts it from an artifact with no history: the
+pipeline writes the source commit into that file at the tree's root. A plain
+checkout holds no such file and falls back to git. Each federation member is
+judged against its own tree, by its own configuration.
+
+```toml
+[scanning.test]
+source_commit_file = ".source-commit"
+```
 
 A target's **inputs** are every file in the repository by default, except the
 files git ignores: a file git tracks is an input even where a tool generates
@@ -237,9 +270,11 @@ a bracketed run names the target with `--targets` rather than `last-run`.
 The fingerprint is the JSON file `.elspais-run.json` in the target's folder.
 Its `version` field states the format. Its `root` field names the directory
 the run executed in. Its `exit_status` field, where the run recorded one,
-holds the exit status of the target's command. Its `commit` and `dirty`
-fields name the commit the tree was at and whether it held changes no commit
-holds when the run began. Its `inputs` field lists one object for each input,
+holds the exit status of the target's command. Its `commit` field names
+the commit of the tree the run executed in, taken as
+[The commit of a tree](#the-commit-of-a-tree) states, and is empty where it
+is unknown. Its `dirty` field states whether git saw changes no commit holds
+when the run began. Its `inputs` field lists one object for each input,
 with a `path` field and a `digest` field. For a file the path is its path
 from the repository root and the digest is the SHA-256 of its content. A
 probe is listed as `/environment/<name>` and the configuration as

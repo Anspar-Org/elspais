@@ -507,7 +507,7 @@ def _stale_by(root: Path, config: dict, how: str) -> None:
         (root / "src" / "a.py").write_text("x = 2\n", encoding="utf-8")
 
 
-# Verifies: REQ-d00323-G
+# Verifies: REQ-d00311-E+F
 @pytest.mark.parametrize(
     ("how", "expected"),
     [
@@ -517,7 +517,7 @@ def _stale_by(root: Path, config: dict, how: str) -> None:
     ],
 )
 def test_the_reason_results_are_stale_is_worded_once(tmp_path, how, expected):
-    """The reason a result carries is the reason the freshness finding gives."""
+    """The freshness finding gives the reason in its one wording."""
     root = _project(tmp_path)
     config = _config([_target()])
     _stale_by(root, config, how)
@@ -529,7 +529,7 @@ def test_the_reason_results_are_stale_is_worded_once(tmp_path, how, expected):
     assert reason in finding.message
 
 
-# Verifies: REQ-d00323-G
+# Verifies: REQ-d00311-F
 def test_a_reason_names_the_first_five_changed_inputs_and_counts_the_rest():
     changed = tuple(f"src/m{i}.py" for i in range(7))
     verdict = Freshness(target="unit", state="stale", reason="changed", changed=changed)

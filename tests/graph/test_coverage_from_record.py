@@ -9,12 +9,12 @@ run, not of the build.
 from __future__ import annotations
 
 import os
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from elspais.graph.GraphNode import NodeKind
+from tests.core.graph_test_helpers import commit_tree
 from tests.coverage_helpers import finish_coverage_area
 
 _SPEC = """\
@@ -104,7 +104,7 @@ _OLDER_RUN = {
 
 
 def _project(tmp_path: Path) -> Path:
-    """A repository with one coverage target 'a' and two code files."""
+    """A committed repository with one coverage target 'a' and two code files."""
     project = tmp_path / "project"
     (project / "spec").mkdir(parents=True)
     (project / "spec" / "reqs.md").write_text(_SPEC, encoding="utf-8")
@@ -113,7 +113,7 @@ def _project(tmp_path: Path) -> Path:
     (project / "src" / "other.py").write_text(_CODE, encoding="utf-8")
     (project / "tests").mkdir()
     (project / ".elspais.toml").write_text(_CONFIG, encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
+    commit_tree(project)
     return project
 
 
@@ -136,7 +136,7 @@ def _write_tool_coverage(project: Path, text: str = _LCOV) -> Path:
 
 
 def _recorded_run(project: Path, carried=None) -> None:
-    """One recorded run of 'a' measuring src/main.py, so the target judges fresh."""
+    """One recorded run of 'a' at the tree's commit, measuring src/main.py."""
     from elspais.utilities.fingerprint import finish_run, start_run
 
     config = _config(project)
@@ -212,9 +212,9 @@ def test_coverage_of_a_target_the_run_did_not_execute_is_carried(
     assert main.get_field("line_coverage")
     assert main.get_field("line_coverage_fresh") is fresh
     if fresh:
-        assert main.get_field("line_coverage_stale_reason") == ""
+        assert main.get_field("line_coverage_carried_reason") == ""
     else:
-        assert main.get_field("line_coverage_stale_reason")
+        assert main.get_field("line_coverage_carried_reason")
 
 
 # Verifies: REQ-d00333-L
@@ -239,7 +239,7 @@ def test_coverage_carried_from_an_earlier_run_names_that_run(tmp_path: Path) -> 
     other = _file(graph, "src/other.py")
     assert other.get_field("line_coverage") == {3: 1, 4: 1, 5: 0}
     assert other.get_field("line_coverage_fresh") is False
-    reason = other.get_field("line_coverage_stale_reason")
+    reason = other.get_field("line_coverage_carried_reason")
     assert "the run of" in reason
     assert describe_run(_OLDER_RUN) in reason
     # The file the latest run measured is its own.

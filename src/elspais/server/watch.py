@@ -17,7 +17,9 @@ never does.
 The environment probes the graph's judgements ran are watched too, but never
 by modification time: a toolchain changes without touching a file. Only
 :func:`environment_changes` probes them again, and only when a caller asks,
-so polling never pays for a probe.
+so polling never pays for a probe. The commit of each member's tree decides
+which results are carried, and a commit moves without touching a watched
+file too, so :func:`commit_changes` reads it again on the same occasions.
 """
 
 from __future__ import annotations
@@ -52,6 +54,14 @@ class ProbeWatch:
 
 
 @dataclass(frozen=True)
+class CommitWatch:
+    """The tree of one member whose commit a served graph's results were judged against."""
+
+    root: Path
+    commit_file: str
+
+
+@dataclass(frozen=True)
 class WatchSet:
     """What a served graph was built from.
 
@@ -62,12 +72,14 @@ class WatchSet:
         files: Named files, counted whether or not they exist yet.
         areas: The output area of every test target of every member.
         probes: Every environment probe of every test target of every member.
+        commits: The tree of every member that declares a test target.
     """
 
     members: tuple[tuple[Path, dict[str, Any]], ...]
     files: tuple[Path, ...]
     areas: tuple[OutputArea, ...]
     probes: tuple[ProbeWatch, ...] = ()
+    commits: tuple[CommitWatch, ...] = ()
 
 
 def watch_set(members: Iterable[tuple[Path, dict[str, Any]]]) -> WatchSet:
@@ -85,6 +97,7 @@ def watch_set(members: Iterable[tuple[Path, dict[str, Any]]]) -> WatchSet:
     files: list[Path] = []
     areas: list[OutputArea] = []
     probes: list[ProbeWatch] = []
+    commits: list[CommitWatch] = []
     for repo_root, config in members:
         root = Path(repo_root)
         planned.append((root, config or {}))
@@ -97,6 +110,14 @@ def watch_set(members: Iterable[tuple[Path, dict[str, Any]]]) -> WatchSet:
         if typed.scanning.test.evidence and typed.scanning.test.targets:
             directory = root / typed.scanning.test.evidence
             files.extend(directory / name for name in (*SNAPSHOT_FILES, TIMINGS_FILE))
+        # Implements: REQ-d00313-E
+        # The commit of the tree decides which of its results are carried,
+        # and a declared file naming it is a build input like any other.
+        if typed.scanning.test.targets:
+            commit_file = typed.scanning.test.source_commit_file
+            commits.append(CommitWatch(root=root, commit_file=commit_file))
+            if commit_file:
+                files.append(root / commit_file)
         for target in typed.scanning.test.targets:
             folder = target_folder(root, typed, target.name)
             # Implements: REQ-d00333-A, REQ-d00334-A
@@ -109,7 +130,11 @@ def watch_set(members: Iterable[tuple[Path, dict[str, Any]]]) -> WatchSet:
             areas.append(OutputArea(folder=folder, patterns=patterns))
             probes.extend(ProbeWatch(target.name, p) for p in declared_probes(root, target))
     return WatchSet(
-        members=tuple(planned), files=tuple(files), areas=tuple(areas), probes=tuple(probes)
+        members=tuple(planned),
+        files=tuple(files),
+        areas=tuple(areas),
+        probes=tuple(probes),
+        commits=tuple(commits),
     )
 
 
@@ -231,3 +256,27 @@ def graph_predates(holder: Any) -> list[str]:
     # it holds pending mutations.
     environment = getattr(holder, "environment_predates", None)
     return sorted(named) + (list(environment()) if environment is not None else [])
+
+
+# Implements: REQ-d00313-E
+def tree_commits(watch: WatchSet) -> dict[str, str]:
+    """Return the commit of each watched member's tree now, keyed by its root."""
+    from elspais.utilities.git import tree_commit
+
+    return {str(w.root): tree_commit(w.root, w.commit_file) for w in watch.commits}
+
+
+# Implements: REQ-d00313-C+E
+def commit_changes(watch: WatchSet, recorded: dict[str, str]) -> list[str]:
+    """Name each member whose tree's commit differs from the one *recorded* at the build.
+
+    A member the build recorded no commit for is not watched.
+    """
+    changes: list[str] = []
+    for key, now in tree_commits(watch).items():
+        if key not in recorded or recorded[key] == now:
+            continue
+        before = recorded[key][:12] or "an unknown commit"
+        after = now[:12] or "an unknown commit"
+        changes.append(f"repository {key}: commit {before} is now {after}")
+    return changes

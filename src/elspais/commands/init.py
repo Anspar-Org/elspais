@@ -269,6 +269,10 @@ _FIELD_COMMENTS: dict[str, str] = {
         "Directory of the Evidence Snapshot that evidence write fills and builds read"
         " when a target has no results"
     ),
+    "scanning.test.source_commit_file": (
+        "File holding the commit the tree was made from, read in place of git's HEAD"
+        " where the tree holds it (default: none)"
+    ),
     "scanning.test.baseline": ("Where `elspais baseline fetch` obtains a packed Baseline Run"),
     "scanning.test.baseline.fetch_command": (
         "Shell command that fills the empty directory {dest} with one archive"

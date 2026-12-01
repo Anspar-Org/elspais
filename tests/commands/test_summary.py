@@ -22,7 +22,7 @@ from elspais.graph.builder import TraceGraph
 from elspais.graph.GraphNode import GraphNode, NodeKind
 from elspais.graph.metrics import RollupMetrics
 from elspais.graph.values import header_for as _header
-from tests.core.graph_test_helpers import record_run
+from tests.core.graph_test_helpers import commit_tree, record_run
 
 _INTEGRATES_FIX = Path(__file__).parents[1] / "fixtures" / "e2e-integrates"
 
@@ -1392,8 +1392,9 @@ class TestSummaryCarriedFootnote:
     def _make_two_target_project(tmp_path, unrecorded=frozenset()):
         """Two targets, each with one passing result.
 
-        A target named in *unrecorded* has its results written with no Result
-        Fingerprint, so they are stale; the others are recorded runs.
+        The tree is committed. A target named in *unrecorded* has its results
+        written with no Result Fingerprint, so no commit is known for them and
+        they are carried; the others are recorded runs at the tree's commit.
         """
         project = tmp_path / "project"
         (project / "spec").mkdir(parents=True)
@@ -1408,8 +1409,9 @@ class TestSummaryCarriedFootnote:
         )
 
         (project / ".elspais.toml").write_text(_TWO_TARGET_CONFIG_SUMMARY, encoding="utf-8")
-        # Both targets' results come from a run of this tree, so they are
-        # fresh and only the fresh-target selection carries any of them.
+        commit_tree(project)
+        # Both targets' results come from a run at the commit of this tree, so
+        # they are fresh and only the fresh-target selection carries any of them.
         for target, name in (("a", "test_a"), ("b", "test_b")):
             text = _JUNIT_ONE_PASSING_SUMMARY.format(suite=f"suite-{target}", name=name)
             if target in unrecorded:
@@ -1455,8 +1457,8 @@ class TestSummaryCarriedFootnote:
         assert "total_result_targets" not in data
         assert "carried_result_targets" not in data
 
-    # Verifies: REQ-d00323-H
-    def test_collect_coverage_counts_stale_targets_on_a_run_that_selected_nothing(self, tmp_path):
+    # Verifies: REQ-d00323-H+S
+    def test_collect_coverage_counts_carried_targets_on_a_run_that_selected_nothing(self, tmp_path):
         project = self._make_two_target_project(tmp_path, unrecorded={"b"})
         graph, config = self._build(project, targets=None)
 
@@ -1465,9 +1467,9 @@ class TestSummaryCarriedFootnote:
         assert data["total_result_targets"] == 2
         assert data["carried_result_targets"] == 1
 
-    # Verifies: REQ-d00323-H
+    # Verifies: REQ-d00323-H+S
     @pytest.mark.parametrize("fmt", ["text", "markdown"])
-    def test_render_marks_stale_results_on_a_run_that_selected_nothing(self, tmp_path, fmt):
+    def test_render_marks_carried_results_on_a_run_that_selected_nothing(self, tmp_path, fmt):
         project = self._make_two_target_project(tmp_path, unrecorded={"b"})
         graph, config = self._build(project, targets=None)
         data = collect_coverage(graph, config=config)

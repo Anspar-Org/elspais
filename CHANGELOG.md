@@ -4,6 +4,12 @@ All notable changes to elspais will be documented in this file.
 
 ## [Unreleased]
 
+### TOOL-185
+
+- **A result is carried when its run executed at another commit (REQ-d00323-R+S+T+U+V+W+X, REQ-d00335)** -- a report marked a target's results carried whenever any of its input files differed from the digests its run recorded. A lock file dependency resolution rewrote, a file a toolchain generated, a tool a run downloaded or a bookkeeping file a pipeline wrote made results produced at the reported commit read as carried. A report now compares the commit the run recorded with the commit of the tree it reads: the same commit is fresh, whatever the files hold; another commit, or an unknown one on either side, is carried, and the reason names both commits. Each federation member is judged against its own tree. Content staleness still decides what `--stale-only` executes and what `tests.results_stale` reports. The RESULT field, the MCP result key and the line-coverage details are now `carried_reason`, `tests.results` reports `carried_failed`, and the viewer tags such a result `carried`.
+
+- **A project can declare the file that names its tree's commit (REQ-d00335-B+C+D)** -- `[scanning.test] source_commit_file` names a file, from the repository root, holding one full commit name. Where the tree holds it, it names the commit a run records and a report describes, in place of git's HEAD; anything else in it leaves the commit unknown. Declare it where a pipeline gives the tree a history of its own making, or extracts it with no history. Without it, git's HEAD names the commit only where that commit holds the tree's root, so a tree extracted into an untracked directory of another checkout has no commit, and its results read as carried.
+
 ### TOOL-147 follow-up
 
 - **A named fix reports an INDEX.md row it could not update (REQ-d00330-C)** -- where the row listing the requirement had another column count than the table elspais writes, `elspais fix REQ-ID` left the row's stale hash in place without a word. It now says so and names the full fix that regenerates the index.

@@ -185,7 +185,7 @@ def target_test_files(target, scanned: Iterable[str], repo_root: Path) -> frozen
     return observed_set(repo_root, as_observation(selection), files)
 
 
-# Implements: REQ-d00333-L, REQ-d00323-I+J+K+N+Q
+# Implements: REQ-d00333-L, REQ-d00323-J+N+Q+U+V
 def _attach_line_coverage(graph, record: dict, carried_reason: str, latest_run: dict | None) -> int:
     """Attach a target's recorded line coverage to the FILE nodes it measures.
 
@@ -216,7 +216,7 @@ def _attach_line_coverage(graph, record: dict, carried_reason: str, latest_run: 
         if not fresh and not reason:
             reason = "line coverage the latest run did not measure"
         node.set_field("line_coverage", dict(entry.hits))
-        node.set_field("line_coverage_stale_reason", reason)
+        node.set_field("line_coverage_carried_reason", reason)
         node.set_field("line_coverage_fresh", fresh)
         node.set_field("executable_lines", entry.executable)
         # Implements: REQ-d00254-Q
@@ -395,7 +395,7 @@ def _ingest_target_results(
     *,
     namespace: str,
     carried: bool = False,
-    stale_reason: str = "",
+    carried_reason: str = "",
     scanned_tests: frozenset[str] = frozenset(),
     results_pattern: str = "",
     results_base: Path | None = None,
@@ -413,8 +413,8 @@ def _ingest_target_results(
     ``reporter`` names the format *results_text* is in, where it is not the
     one the target declares: an *Evidence Snapshot*'s lines for the target.
 
-    ``stale_reason`` says why the target's results are stale, where the
-    judgement of their *Result Fingerprint* finds them so.
+    ``carried_reason`` says why the target's results are carried, where the
+    commit their run executed at is not the commit this tree describes.
 
     ``recorded_root`` is the root the target's *Result Fingerprint* records.
     An absolute path under it is read relative to it, so results keep
@@ -703,7 +703,7 @@ def _ingest_target_results(
             "source_file": source_file,
             "match": target.match,
             "carried": carried or retained_from is not None,
-            "stale_reason": stale_reason,
+            "carried_reason": carried_reason,
             "retained_from": retained_from,
             "retained_reason": rec.get("retained_reason") if retained_from else None,
             "target": target.name,
@@ -745,6 +745,7 @@ def _ingest_file_results(
     namespace: str,
     carried: bool,
     evidence_only: bool,
+    described: str,
 ) -> int:
     """Add the file-level result of each test file *target* scans.
 
@@ -753,12 +754,17 @@ def _ingest_file_results(
     anything else fails every file. Where no exit status is recorded, no
     file-level result is added, so the citations those files hold await a
     result. Returns the count of RESULT nodes added.
+
+    *described* is the commit this tree describes; a run recorded at another
+    commit, or at an unknown one, leaves its file-level results carried.
     """
     from elspais.graph.builder import UnreadArtifact
     from elspais.graph.parsers import ParsedContent
     from elspais.graph.parsers.results.registry import get_reporter
     from elspais.utilities.fingerprint import (
         FINGERPRINT_NAME,
+        carried_reason,
+        read_fingerprint,
         recorded_exit_status,
         run_in_progress,
         target_folder,
@@ -841,6 +847,11 @@ def _ingest_file_results(
             )
         return 0
 
+    # Implements: REQ-d00323-R+S+T
+    # The exit status is evidence about the commit its run executed at.
+    reason = carried_reason(read_fingerprint(area), described)
+    carried = carried or bool(reason)
+
     # Implements: REQ-d00329-C+D+E
     passed = status == 0
     failure = f"the command of target {target.name!r} exited with status {status}"
@@ -863,6 +874,7 @@ def _ingest_file_results(
                 "source_file": rel,
                 "match": "file",
                 "carried": carried,
+                "carried_reason": reason,
                 "target": target.name,
                 "line": None,
                 "root_line": None,
@@ -1695,10 +1707,23 @@ def _build_repository(
     """
     typed_config = _validate_config(config)
 
-    # Implements: REQ-d00323-F+I
-    # Why each target's artifacts on disk are stale, "" where they are fresh,
-    # judged once per target and read by the results and the coverage alike.
-    stale_by_target: dict[str, str] = {}
+    # Implements: REQ-d00323-R+S+U
+    # Why each target's artifacts on disk are carried by the commit their run
+    # executed at, "" where it is the commit this tree describes, decided once
+    # per target and read by the results and the coverage alike.
+    carried_by_target: dict[str, str] = {}
+    # Implements: REQ-d00323-X, REQ-d00335-G
+    # The commit this member's tree describes, taken from the member's own
+    # tree by its own declaration.
+    described_commit: str | None = None
+
+    def _described() -> str:
+        nonlocal described_commit
+        if described_commit is None:
+            from elspais.utilities.fingerprint import source_commit
+
+            described_commit = source_commit(repo_root, typed_config)
+        return described_commit
 
     # 2. Resolve spec directories
     if spec_dirs is None:
@@ -1988,22 +2013,17 @@ def _build_repository(
             # RemainderParser is NOT registered for RESULT file types.
             # When targets is empty (the default) this loop is a no-op.
             from elspais.graph.builder import UnreadArtifact
+            from elspais.graph.parsers.results.registry import get_reporter as _get_reporter
             from elspais.utilities.fingerprint import (
                 FINGERPRINT_NAME,
                 RETAINED_RESULTS_NAME,
+                carried_reason,
                 command_spawned,
-                judge,
+                probe_environment,
                 read_fingerprint,
                 run_in_progress,
-                stale_reason,
                 target_folder,
             )
-
-            # Targets share their inputs, so every judgement of this build
-            # reads each input once.
-            _digest_cache: dict[Path, str] = {}
-
-            from elspais.graph.parsers.results.registry import get_reporter as _get_reporter
 
             # Implements: REQ-d00322-J+L
             # The Evidence Snapshot this repository names, read once. Each
@@ -2158,18 +2178,22 @@ def _build_repository(
                 recorded_root = (
                     Path(_recorded) if isinstance(_recorded, str) and _recorded else None
                 )
-                # Implements: REQ-d00323-F+G
-                # Results on disk that the current tree did not produce are
-                # carried, whatever this invocation selected. The judgement is
-                # the one `tests.results_stale` reports, and its reason rides
-                # on each result so a failure can say why it may be out of
-                # date.
-                stale_reason_here = ""
-                _verdict = judge(repo_root, typed_config, target.name, digest_cache=_digest_cache)
-                if _verdict.state == "stale":
+                # Implements: REQ-d00323-R+S+T+W
+                # Results on disk that a run produced at another commit, or at
+                # an unknown one, are carried, whatever this invocation
+                # selected. What the tree's files hold plays no part: a lock
+                # file a run rewrote or a file a toolchain generated leaves
+                # the results evidence about the commit they were produced
+                # at. The reason rides on each result so a failure can say
+                # why it is carried.
+                carried_reason_here = carried_reason(_fingerprint, _described())
+                # Implements: REQ-d00311-R
+                # The environment the results' freshness depends on is probed
+                # with the build, so a served graph watches what it answered.
+                probe_environment(repo_root, target)
+                if carried_reason_here:
                     carried = True
-                    stale_reason_here = stale_reason(_verdict)
-                stale_by_target[target.name] = stale_reason_here
+                carried_by_target[target.name] = carried_reason_here
                 # Implements: REQ-d00333-A
                 # The Retained Results a run wrote beside its own results are
                 # results of the target, read after them.
@@ -2197,7 +2221,7 @@ def _build_repository(
                                     str(Path(f)),
                                     namespace=typed_config.project.namespace,
                                     carried=carried,
-                                    stale_reason=stale_reason_here,
+                                    carried_reason=carried_reason_here,
                                     scanned_tests=target_tests,
                                     # Implements: REQ-d00294-C
                                     # The pattern and the directory it was
@@ -2256,7 +2280,7 @@ def _build_repository(
                         str(_retained),
                         namespace=typed_config.project.namespace,
                         carried=carried,
-                        stale_reason=stale_reason_here,
+                        carried_reason=carried_reason_here,
                         scanned_tests=target_tests,
                         reporter="evidence-snapshot",
                         recorded_root=recorded_root,
@@ -2276,6 +2300,7 @@ def _build_repository(
                         namespace=typed_config.project.namespace,
                         carried=fresh_targets is not None and target.name not in fresh_targets,
                         evidence_only=evidence_only,
+                        described=_described(),
                     )
 
     graph = builder.build()
@@ -2297,12 +2322,11 @@ def _build_repository(
             read_record,
         )
         from elspais.utilities.fingerprint import (
+            carried_reason,
             command_spawned,
-            judge,
             read_fingerprint,
             run_in_progress,
             run_reference,
-            stale_reason,
             target_folder,
         )
 
@@ -2413,27 +2437,26 @@ def _build_repository(
                         reason="absent",
                     )
                 )
-            # Implements: REQ-d00323-I+Q
+            # Implements: REQ-d00323-U+Q
             # Coverage the run being reported did not produce is carried:
-            # coverage of a stale target, and of a target that run did not
-            # execute.
-            if target.name in stale_by_target:
-                carried_reason = stale_by_target[target.name]
+            # coverage a run measured at another commit or an unknown one,
+            # and coverage of a target that run did not execute.
+            fingerprint = read_fingerprint(cov_area)
+            if target.name in carried_by_target:
+                coverage_carried = carried_by_target[target.name]
             else:
-                _cov_verdict = judge(repo_root, typed_config, target.name)
-                carried_reason = stale_reason(_cov_verdict) if _cov_verdict.state == "stale" else ""
+                coverage_carried = carried_reason(fingerprint, _described())
             if (
-                not carried_reason
+                not coverage_carried
                 and fresh_targets is not None
                 and target.name not in fresh_targets
             ):
-                carried_reason = "the run being reported did not execute this target"
-            fingerprint = read_fingerprint(cov_area)
+                coverage_carried = "the run being reported did not execute this target"
             usable = current(record, repo_root)
             attached = _attach_line_coverage(
                 graph,
                 usable,
-                carried_reason,
+                coverage_carried,
                 run_reference(fingerprint) if fingerprint else None,
             )
             # Implements: REQ-d00327-I
