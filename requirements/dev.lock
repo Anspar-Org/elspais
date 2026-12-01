@@ -14,7 +14,7 @@ attrs==26.1.0
     # via
     #   jsonschema
     #   referencing
-certifi==2026.7.22
+certifi==2026.10.18
     # via
     #   httpcore
     #   httpx
@@ -180,7 +180,7 @@ typing-inspection==0.4.4
     #   pydantic-settings
 tyro==1.0.16
     # via elspais (pyproject.toml)
-uv==0.13.0
+uv==0.13.4
     # via elspais (pyproject.toml)
 uvicorn==0.54.0
     # via
