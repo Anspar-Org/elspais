@@ -2024,7 +2024,7 @@ D. Where an external test-prescan command returns *Attribution Records* for a sc
 
 E. When a citation in a test file is inside a test, the system SHALL bind the citation to that test.
 
-F. When a citation in a test file is written directly above a test or a group that holds a test, with only comment lines, blank lines and declaration header lines between them, the system SHALL bind the citation to that test or group.
+F. When a citation in a test file is written directly above a test or a group that holds a test, with only comment lines, blank lines, declaration header lines and loop header lines between them, the system SHALL bind the citation to that test or group.
 
 G. If a citation in a test file is neither inside a test nor written directly above a test or a group that holds a test, then the system SHALL bind the citation to no test.
 
@@ -2044,12 +2044,15 @@ D resolves per file, not per configuration, because both routes are routinely li
 
 E, F and G give a citation in a test file one place to bind. A test's extent is where a runner's verdict lands, so a citation that reaches no test binds to none: it is not a default for every test in its file, and the reading of the lines that follow a citation under REQ-d00254-D does not reach a test. H exists because a runner reports results for the tests in a group and never for the group itself, and I keeps a comment written above one test out of the extent derived for the test before it.
 
+F lets a citation pass over a loop header, the line that opens a loop, because a test declared in a loop body is one test that the runner reports once for each pass of the loop. All those results come from one source line, so the citation above the loop names the same test as a citation written inside the loop above the test.
+
 ### Changelog
 
+- 2026-12-03 | fa2db583 | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
 - 2026-10-12 | a5224a66 | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
 - 2026-10-12 | - | - | Michael Lewis (<michael@anspar.org>) | TOOL-157: how a scanned test gets its identity and extent, and where a citation in a test file binds, stated apart from ingestion and crediting
 
-*End* *Per-Test Attribution* | **Hash**: a5224a66
+*End* *Per-Test Attribution* | **Hash**: fa2db583
 
 ## REQ-d00333: Per-Test Result Retention
 

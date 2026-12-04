@@ -238,7 +238,7 @@
 | REQ-d00329 | Test File Results From a Command's Exit Status                | dev-graph-core.md       | 113d1a8d |
 | REQ-d00330 | What a Fix Run Changes                                        | prd-core.md             | 9365d280 |
 | REQ-d00331 | Reuse of File Readings Between Builds                         | dev-graph-core.md       | 53734f81 |
-| REQ-d00332 | Per-Test Attribution                                          | dev-graph-core.md       | a5224a66 |
+| REQ-d00332 | Per-Test Attribution                                          | dev-graph-core.md       | fa2db583 |
 | REQ-d00333 | Per-Test Result Retention                                     | dev-graph-core.md       | dfdc1b1e |
 | REQ-d00334 | Line Coverage Reports                                         | dev-graph-core.md       | 621cf1f8 |
 | REQ-d00335 | Commit of a Tree                                              | dev-graph-core.md       | 637a00f9 |

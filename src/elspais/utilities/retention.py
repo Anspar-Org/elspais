@@ -760,6 +760,10 @@ def settle(
 
     tests_by_file: dict[str, list[Any]] = {}
     for test in graph.nodes_by_kind(NodeKind.TEST, namespace=namespace):
+        # Implements: REQ-d00333-H, REQ-d00274-G
+        # A citation that binds to no test is not a test, so no result is owed.
+        if test.get_field("binds_to_test") is False:
+            continue
         if rel := test_file(test):
             tests_by_file.setdefault(rel, []).append(test)
 
