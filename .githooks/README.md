@@ -146,6 +146,19 @@ Re-running the rest would cost minutes per push to re-derive answers already
 in hand. If you are tempted to add a check here, first ask whether it belongs
 in pre-commit instead.
 
+### reference-transaction
+
+Runs before git moves any branch. It refuses to move the local branch `next`
+while another worktree has `next` checked out, and names that worktree.
+
+`git checkout` and `git switch` already refuse a branch that another worktree
+holds. `git checkout -B next` and `git branch -f next` do not, so they can move
+`next` under a worktree that is merging into it.
+
+One worktree at a time checks out `next`, merges, pushes, and then switches
+back to its own branch. If the hook refuses, wait until the other worktree
+leaves `next`, then retry.
+
 ## The test runner: tiers, artifacts and state
 
 This section is the review of how the test tiers, the artifacts they write
