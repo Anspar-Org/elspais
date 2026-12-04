@@ -146,6 +146,21 @@ Re-running the rest would cost minutes per push to re-derive answers already
 in hand. If you are tempted to add a check here, first ask whether it belongs
 in pre-commit instead.
 
+### `reference-transaction`, `post-checkout`, `post-merge`
+
+These hooks guard the shared branch `next`. One worktree at a time checks out
+`next`, merges, pushes, and then switches back to its own branch.
+`next-process.txt` states the steps, and each hook prints it.
+
+- `reference-transaction` refuses to move the local `next` while another
+  worktree has it checked out, and names that worktree. `git checkout`,
+  `git switch` and `git branch -f` already refuse in that case;
+  `git checkout -B next` does not. If the hook refuses, wait until the other
+  worktree leaves `next`, then retry.
+- `post-checkout` prints the steps when a worktree checks out `next`.
+- `post-merge` prints the steps after a merge into `next` that is not yet on
+  `origin/next`.
+
 ## The test runner: tiers, artifacts and state
 
 This section is the review of how the test tiers, the artifacts they write
