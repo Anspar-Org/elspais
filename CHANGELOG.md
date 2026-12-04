@@ -4,6 +4,12 @@ All notable changes to elspais will be documented in this file.
 
 ## [Unreleased]
 
+### TOOL-186
+
+- **A citation above a loop binds to the test the loop declares (REQ-d00332-F)** -- a `Verifies:` comment written above `for (...) {`, `while (...) {`, a `forEach` block or Python's `for x in xs:` bound to no test, because the loop header ended the search for the test below. A test declared in a loop body is one test reported once per pass, so the citation now binds to it.
+
+- **A citation bound to no test never fails a run (REQ-d00333-H)** -- a stale-only run of a units target listed such a citation as a test that produced no result, and the unit failed on every run. A citation that binds to no test is not a test; it is still reported as `tests.unbound_citation`.
+
 ### TOOL-185
 
 - **A result is carried when its run executed at another commit (REQ-d00323-R+S+T+U+V+W+X, REQ-d00335)** -- a report marked a target's results carried whenever any of its input files differed from the digests its run recorded. A lock file dependency resolution rewrote, a file a toolchain generated, a tool a run downloaded or a bookkeeping file a pipeline wrote made results produced at the reported commit read as carried. A report now compares the commit the run recorded with the commit of the tree it reads: the same commit is fresh, whatever the files hold; another commit, or an unknown one on either side, is carried, and the reason names both commits. Each federation member is judged against its own tree. Content staleness still decides what `--stale-only` executes and what `tests.results_stale` reports. The RESULT field, the MCP result key and the line-coverage details are now `carried_reason`, `tests.results` reports `carried_failed`, and the viewer tags such a result `carried`.
