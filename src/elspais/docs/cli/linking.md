@@ -182,6 +182,21 @@ to the group. The citation takes its verdict from the results of the tests
 inside the group. It reads as passing if they all pass. It reads as failing if
 any of them fails. A group that holds no test binds no citation.
 
+A loop header between a citation and its test does not stop the citation. A
+test declared in a loop body is one test that the runner reports once per
+pass, and a citation written above the loop binds to it:
+
+```dart
+// Verifies: REQ-d00001-E
+for (final status in [401, 403, 503]) {
+  testWidgets('a $status refusal shows the reason', (tester) async { ... });
+}
+```
+
+The loop header is the line that opens the loop: `for (...) {`,
+`while (...) {`, `xs.forEach((x) {` or `xs.forEach((x) => {`, or Python's
+`for x in xs:`. Any other line of work between them still ends the search.
+
 ## Multi-Assertion Syntax
 
 Reference multiple assertions of the same requirement with a compact syntax

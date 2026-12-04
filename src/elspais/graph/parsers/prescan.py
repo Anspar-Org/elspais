@@ -73,6 +73,22 @@ def opens_a_declaration(text: str, class_patterns) -> bool:
     return bool(_DECORATOR.match(text)) or any(p.match(text) for p in class_patterns)
 
 
+_LOOP_HEADER = re.compile(
+    r"^\s*(?:for|while)\b.*[{:]\s*$"  # for (...) {, while (...) {, for x in xs:
+    r"|^.*\.forEach\(.*(?:\{|=>\s*\{)\s*$"  # xs.forEach((x) {, xs.forEach((x) => {
+)
+
+
+# Implements: REQ-d00332-F
+def opens_a_loop(text: str) -> bool:
+    """Whether a line opens a loop whose body follows it.
+
+    A test declared in a loop body is one test that the runner reports once
+    per pass, so a citation written above the loop is written above that test.
+    """
+    return bool(_LOOP_HEADER.match(text))
+
+
 # Implements: REQ-d00254-D
 def bind_unowned_comments(
     lines, is_owned, target_at, assign, skippable=None, skips_line=None
@@ -966,6 +982,7 @@ def ast_prescan(
         lambda ln: line_context[ln][0] is not None,
         _declaration_at,
         lambda ln, target: line_context.__setitem__(ln, target),
+        skippable=opens_a_loop,
     )
 
     return line_context, all_test_funcs
@@ -1047,6 +1064,7 @@ def text_prescan(
         lambda ln: line_context[ln][0] is not None,
         _declaration_at,
         lambda ln, target: line_context.__setitem__(ln, (target[0], target[1], target[2], 0)),
+        skippable=opens_a_loop,
     )
 
     return line_context, all_test_funcs
@@ -1213,6 +1231,7 @@ def dart_prescan(
         lambda ln: bool(line_context[ln][2]),
         lambda _idx, aln, _atext: bindable.get(aln),
         lambda ln, target: line_context.__setitem__(ln, (None, None, target[0], target[1])),
+        skippable=opens_a_loop,
     )
 
     all_test_funcs = [(s, None, None) for s, _e in spans]
@@ -1255,6 +1274,7 @@ def tree_prescan(
         lambda ln: bool(line_context[ln][2]),
         lambda _idx, ahead_ln, _text: bindable.get(ahead_ln),
         lambda ln, target: line_context.__setitem__(ln, target),
+        skippable=opens_a_loop,
     )
     return line_context, [(start, name, group) for start, _end, name, group in tests]
 
@@ -1413,6 +1433,7 @@ def external_prescan(
         lambda ln: bool(line_context[ln][2]),
         lambda _idx, ahead_ln, _ahead_text: by_start.get(ahead_ln),
         lambda ln, target: line_context.__setitem__(ln, target),
+        skippable=opens_a_loop,
     )
 
     return line_context, all_test_funcs

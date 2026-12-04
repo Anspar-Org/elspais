@@ -373,3 +373,194 @@ def test_an_unbound_citation_still_reports_the_references_that_resolve_to_nothin
     assert not any(
         True for _ in graph.find_by_id("REQ-p00001").iter_edges_by_kind(EdgeKind.VERIFIES)
     ), "an unbound citation credits nothing, even through a reference that resolves"
+
+
+# ---------------------------------------------------------------------------
+# A citation above a loop that declares a test binds to that test
+# ---------------------------------------------------------------------------
+
+DART_FOR_LOOP = """\
+void main() {
+  // Verifies: REQ-p00001-A
+  for (final status in [401, 403, 503]) {
+    testWidgets('a $status refusal shows the reason', (tester) async {
+      expect(1, 1);
+    });
+  }
+}
+"""
+
+DART_FOR_EACH = """\
+void main() {
+  // Verifies: REQ-p00001-A
+  [401, 403, 503].forEach((status) {
+    testWidgets('a $status refusal shows the reason', (tester) async {
+      expect(1, 1);
+    });
+  });
+}
+"""
+
+TS_FOR_OF = """\
+// Verifies: REQ-p00001-A
+for (const status of [401, 403]) {
+  it(`a ${status} refusal shows the reason`, () => {
+    expect(1).toBe(1);
+  });
+}
+"""
+
+TS_FOR_EACH = """\
+// Verifies: REQ-p00001-A
+[401, 403].forEach((status) => {
+  test(`a ${status} refusal shows the reason`, () => {
+    expect(1).toBe(1);
+  });
+});
+"""
+
+# The Python pre-scan reads a test_* declared under a loop as a test only
+# inside a Test* class, so the loop is written there.
+PY_FOR_IN_CLASS = """\
+class TestRefusals:
+    # Verifies: REQ-p00001-A
+    for status in [401, 403]:
+        def test_refusal_shows_the_reason(self):
+            assert True
+"""
+
+# (path, source, the line the test is declared on)
+LOOPS = [
+    pytest.param("test/refusal_test.dart", DART_FOR_LOOP, "testWidgets(", id="dart-for"),
+    pytest.param("test/refusal_test.dart", DART_FOR_EACH, "testWidgets(", id="dart-forEach"),
+    pytest.param("t/refusal.test.ts", TS_FOR_OF, "it(`", id="ts-for-of"),
+    pytest.param("t/refusal.test.ts", TS_FOR_EACH, "test(`", id="ts-forEach"),
+    pytest.param("tests/test_refusal.py", PY_FOR_IN_CLASS, "def test_", id="python-for"),
+]
+
+
+# Verifies: REQ-d00332-F
+@pytest.mark.parametrize(("path", "source", "declared"), LOOPS)
+def test_a_citation_above_a_loop_header_binds_to_the_test_the_loop_declares(
+    resolver, path, source, declared
+):
+    items = FileDispatcher(resolver).dispatch_test(source, file_path=path)
+
+    citing = [r for r in _test_refs(items) if r.parsed_data.get("verifies")]
+    assert len(citing) == 1, f"the citation must be read; got {items}"
+    assert citing[0].parsed_data["binds_to_test"] is True, (
+        f"a loop header stands between the citation and its test; got {citing[0].parsed_data}"
+    )
+    assert citing[0].parsed_data["function_line"] == _line_of(source, declared)
+
+
+DART_FOR_THEN_WORK = """\
+void main() {
+  // Verifies: REQ-p00001-A
+  for (final status in [401, 403, 503]) {
+    final expected = status;
+    testWidgets('a $status refusal shows the reason', (tester) async {
+      expect(expected, status);
+    });
+  }
+}
+"""
+
+TS_FOR_THEN_WORK = """\
+// Verifies: REQ-p00001-A
+for (const status of [401, 403]) {
+  const expected = status;
+  it(`a ${status} refusal shows the reason`, () => {
+    expect(expected).toBe(status);
+  });
+}
+"""
+
+
+# Verifies: REQ-d00332-F, REQ-d00332-G
+@pytest.mark.parametrize(
+    ("path", "source"),
+    [
+        pytest.param("test/refusal_test.dart", DART_FOR_THEN_WORK, id="dart"),
+        pytest.param("t/refusal.test.ts", TS_FOR_THEN_WORK, id="ts"),
+    ],
+)
+def test_a_line_of_work_after_a_loop_header_leaves_the_citation_bound_to_no_test(
+    resolver, path, source
+):
+    items = FileDispatcher(resolver).dispatch_test(source, file_path=path)
+
+    citing = [r for r in _test_refs(items) if r.parsed_data.get("verifies")]
+    assert len(citing) == 1, f"the citation must be read; got {items}"
+    assert citing[0].parsed_data["binds_to_test"] is False
+
+
+# The citation above the loop names A, and the plain test below names B, so
+# the credit A receives can only come through the loop's citation.
+DART_LOOP_AND_PLAIN = """\
+void main() {
+  // Verifies: REQ-p00001-A
+  for (final status in [401, 403, 503]) {
+    testWidgets('a $status refusal shows the reason', (tester) async {
+      expect(1, 1);
+    });
+  }
+
+  // Verifies: REQ-p00001-B
+  testWidgets('a plain one', (tester) async {
+    expect(1, 1);
+  });
+}
+"""
+
+
+# Verifies: REQ-d00332-F, REQ-d00254-G
+@pytest.mark.parametrize(
+    ("label", "declared", "statuses"),
+    [
+        pytest.param("A", "testWidgets('a $status", ("401", "403", "503"), id="loop"),
+        pytest.param("B", "testWidgets('a plain one'", ("plain",), id="plain-control"),
+    ],
+)
+def test_the_results_of_a_test_in_a_loop_credit_the_citation_above_the_loop(
+    resolver, label, declared, statuses
+):
+    path = "test/refusal_test.dart"
+    items = FileDispatcher(resolver).dispatch_test(DART_LOOP_AND_PLAIN, file_path=path)
+    for item in items:
+        item.source_context = MockSourceContext(path)
+    declared_line = _line_of(DART_LOOP_AND_PLAIN, declared)
+    # A flutter result names the framework's wrapper line and records the
+    # test's own call site as its root line.
+    results = [
+        make_test_result(
+            f"r_{status}",
+            source_file=path,
+            match="source",
+            line=9999,
+            root_line=declared_line,
+            root_file=path,
+        )
+        for status in statuses
+    ]
+    req = make_requirement(
+        "REQ-p00001",
+        assertions=[{"label": "A", "text": "SHALL a"}, {"label": "B", "text": "SHALL b"}],
+    )
+    graph = build_graph(req, *items, *results)
+
+    holder = next(
+        n
+        for n in graph.iter_by_kind(NodeKind.TEST)
+        if {r.id for r in n.iter_children(edge_kinds={EdgeKind.YIELDS})}
+        == {f"r_{status}" for status in statuses}
+    )
+    verified_by = {
+        e.target.id
+        for e in graph.find_by_id("REQ-p00001").iter_edges_by_kind(EdgeKind.VERIFIES)
+        if label in e.assertion_targets
+    }
+    assert holder.id in verified_by, (
+        f"the test holding the results must carry the citation to {label}; "
+        f"{holder.id} not in {verified_by}"
+    )

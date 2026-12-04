@@ -293,6 +293,23 @@ def test_a_test_of_a_selected_file_with_no_result_fails_the_run(tmp_path):
     assert ledger.units["tests/test_a.py"].outcome == "no-result"
 
 
+# Verifies: REQ-d00333-H, REQ-d00274-G
+def test_a_citation_that_binds_to_no_test_is_not_a_test_awaiting_a_result(tmp_path):
+    root, config = _project(tmp_path)
+    # The second citation stands above a line of work, so it binds to no test.
+    (root / "tests" / "test_a.py").write_text(
+        _test_file("a") + "\n\n# Verifies: REQ-d00001-A\nHELPER = 1\n", encoding="utf-8"
+    )
+    commit_tree(root)
+
+    result, failures = _run(root, config)
+
+    assert _verdict(root, config).changed == ()
+    assert failures == []
+    assert result.succeeded
+    assert read_ledger(_area(root, config)).units["tests/test_a.py"].outcome == "passed"
+
+
 # Verifies: REQ-d00333-E
 def test_a_run_after_an_unfinished_run_executes_every_test(tmp_path):
     root, config = _project(tmp_path)
