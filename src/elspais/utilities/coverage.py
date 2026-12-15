@@ -13,11 +13,12 @@ import contextlib
 import json
 import os
 import sys
-import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from elspais.utilities.file_lock import exclusive
 
 RECORD_NAME = ".elspais-coverage.json"
 REPORT_NAME = ".elspais-coverage.info"
@@ -363,41 +364,6 @@ def finish_coverage(
         print(f"Warning: the repository's coverage report was not written: {exc}", file=sys.stderr)
 
 
-@contextlib.contextmanager
-def _exclusive(lock_path: Path):
-    """Hold an exclusive lock on *lock_path* for the block.
-
-    The platform's file lock where it has one; elsewhere a lock file created
-    exclusively, waited on for a bounded time.
-    """
-    try:
-        import fcntl
-    except ImportError:
-        fcntl = None
-    if fcntl is not None:
-        with open(lock_path, "w") as handle:
-            fcntl.flock(handle, fcntl.LOCK_EX)
-            yield
-        return
-    marker = lock_path.with_suffix(lock_path.suffix + ".held")
-    deadline = time.monotonic() + 30.0
-    while True:
-        try:
-            os.close(os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666))
-            break
-        except FileExistsError:
-            if time.monotonic() > deadline:
-                raise OSError(
-                    f"{marker} is held by another process; remove it if none is"
-                ) from None
-            time.sleep(0.05)
-    try:
-        yield
-    finally:
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(marker)
-
-
 # Implements: REQ-d00334-B
 def write_combined(
     repo_root: Path, config: Any, written: dict[str, Record] | None = None
@@ -415,7 +381,7 @@ def write_combined(
     root_dir = output_root(repo_root, typed)
     root_dir.mkdir(parents=True, exist_ok=True)
     written = written or {}
-    with _exclusive(root_dir / COMBINED_LOCK):
+    with exclusive(root_dir / COMBINED_LOCK):
         combined: Record = {}
         for target in typed.scanning.test.targets:
             if not target.coverage:

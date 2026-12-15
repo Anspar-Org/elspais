@@ -2096,14 +2096,15 @@ class TestStoppingDaemonIsReplacedNotReused:
 
 
 class TestIdleTimeoutSparesADaemonInUse:
-    """Verifies REQ-o00074-O: while a daemon has a recorded client that still
-    exists, the idle timeout is not what ends it.
+    """Verifies REQ-o00074-O: when the idle timeout expires, the daemon keeps
+    serving only while a client holds an open session connection to it, or
+    while a recorded client still exists and the daemon holds pending changes.
 
-    Going quiet is not going away. An agent that applies a change and then
-    reasons about the next one sends nothing for long stretches, and a
-    timeout that cannot tell that from an abandoned daemon takes the
-    daemon from the client least able to notice. A daemon with no recorded
-    client is the one the timeout governs, and for it nothing changes.
+    Going quiet is not going away, but an idle stop costs a quiet client
+    something in two cases only: a held session cannot reach a replacement,
+    and unwritten work would be saved unasked. A client that only ran
+    commands starts a replacement at the reserved address, so a live client
+    process alone does not keep an idle daemon.
     """
 
     @staticmethod
@@ -2123,21 +2124,33 @@ class TestIdleTimeoutSparesADaemonInUse:
         mw._timer.cancel()
         return shared, mw
 
+    @staticmethod
+    def _watchdog(*, alive: bool, pending=lambda: (0, 1), held=None, publish=None):
+        from elspais.server.client_watch import ClientWatchdog
+
+        return ClientWatchdog(
+            client_pid=4242,
+            pending_fn=pending,
+            alive_fn=lambda pid: alive,
+            extra_liveness_fn=held,
+            publish_fn=publish,
+        )
+
     # Verifies: REQ-o00074-O
-    def test_REQ_o00074_O_live_client_survives_an_expired_idle_timeout(self, monkeypatch):
+    def test_REQ_o00074_O_deferred_stop_survives_an_expired_idle_timeout(self, monkeypatch):
         endings: list[object] = []
-        shared, mw = self._middleware(monkeypatch, endings, clients_alive=lambda: True)
+        shared, mw = self._middleware(monkeypatch, endings, stop_deferred=lambda: True)
 
         mw._exit()
         mw._timer.cancel()
 
-        assert endings == [], "the idle timeout stopped a daemon a client is using"
-        assert shared.is_shutting_down is False, "a daemon in use was committed to stopping"
+        assert endings == [], "the idle timeout stopped a daemon whose stop is deferred"
+        assert shared.is_shutting_down is False, "a deferred daemon was committed to stopping"
 
     # Verifies: REQ-o00074-O
     def test_REQ_o00074_O_spared_daemon_waits_out_another_idle_period(self, monkeypatch):
         endings: list[object] = []
-        _shared, mw = self._middleware(monkeypatch, endings, clients_alive=lambda: True)
+        _shared, mw = self._middleware(monkeypatch, endings, stop_deferred=lambda: True)
         first = mw._timer
 
         mw._exit()
@@ -2146,17 +2159,17 @@ class TestIdleTimeoutSparesADaemonInUse:
         mw._timer.cancel()
 
     # Verifies: REQ-o00074-O
-    def test_REQ_o00074_O_daemon_with_no_recorded_client_still_times_out(self, monkeypatch):
+    def test_REQ_o00074_O_daemon_nothing_defers_still_times_out(self, monkeypatch):
         endings: list[object] = []
-        shared, mw = self._middleware(monkeypatch, endings, clients_alive=lambda: False)
+        shared, mw = self._middleware(monkeypatch, endings, stop_deferred=lambda: False)
 
         mw._exit()
 
-        assert endings == [0], "a daemon nobody is using was not stopped by its idle timeout"
+        assert endings == [0], "a daemon nothing defers was not stopped by its idle timeout"
         assert shared.is_shutting_down is True
 
     # Verifies: REQ-o00074-O
-    def test_REQ_o00074_O_an_absent_liveness_source_reads_as_no_clients(self, monkeypatch):
+    def test_REQ_o00074_O_an_absent_deferral_source_defers_nothing(self, monkeypatch):
         """An explicitly started daemon has no client watchdog to ask, and its
         lifetime is governed solely by its idle timeout (REQ-o00074-C)."""
         endings: list[object] = []
@@ -2168,15 +2181,13 @@ class TestIdleTimeoutSparesADaemonInUse:
         assert shared.is_shutting_down is True
 
     # Verifies: REQ-o00074-O
-    def test_REQ_o00074_O_unreadable_liveness_source_does_not_read_as_no_clients(
-        self, monkeypatch, capsys
-    ):
+    def test_REQ_o00074_O_unreadable_deferral_source_keeps_the_daemon(self, monkeypatch, capsys):
         endings: list[object] = []
 
         def _boom() -> bool:
             raise RuntimeError("the client set could not be read")
 
-        shared, mw = self._middleware(monkeypatch, endings, clients_alive=_boom)
+        shared, mw = self._middleware(monkeypatch, endings, stop_deferred=_boom)
 
         mw._exit()
         mw._timer.cancel()
@@ -2186,54 +2197,64 @@ class TestIdleTimeoutSparesADaemonInUse:
         assert "could not be read" in capsys.readouterr().err
 
     # Verifies: REQ-o00074-O
-    def test_REQ_o00074_O_the_watchdogs_client_set_is_what_the_timeout_consults(self):
-        """The daemon's clients are the watchdog's business; the timeout asks it
-        rather than keeping a second answer that can disagree with the first."""
-        from elspais.server.client_watch import ClientWatchdog
+    def test_REQ_o00074_O_live_client_with_nothing_pending_does_not_defer(self):
+        """The defect: a client process that only ran commands held an idle
+        daemon for as long as the process lived."""
+        wd = self._watchdog(alive=True, pending=lambda: (0, 1))
 
-        alive = {4242: True}
-        wd = ClientWatchdog(
-            client_pid=4242,
-            pending_fn=lambda: (0, 1),
-            alive_fn=lambda pid: alive.get(pid, False),
-        )
-        assert wd.has_live_client() is True
-
-        alive[4242] = False
-        assert wd.has_live_client() is False
+        assert wd.defers_idle_stop() is False
 
     # Verifies: REQ-o00074-O
-    def test_REQ_o00074_O_an_inconclusive_held_source_keeps_the_daemon(self, capsys):
-        from elspais.server.client_watch import ClientWatchdog
+    def test_REQ_o00074_O_live_client_with_pending_changes_defers(self):
+        wd = self._watchdog(alive=True, pending=lambda: (3, 1))
 
+        assert wd.defers_idle_stop() is True
+
+    # Verifies: REQ-o00074-O
+    def test_REQ_o00074_O_live_client_with_unreadable_pending_count_defers(self):
+        def _boom() -> tuple[int, object]:
+            raise RuntimeError("the mutation log could not be read")
+
+        wd = self._watchdog(alive=True, pending=_boom)
+
+        assert wd.defers_idle_stop() is True
+
+    # Verifies: REQ-o00074-O
+    def test_REQ_o00074_O_held_session_defers_without_a_live_client(self):
+        wd = self._watchdog(alive=False, pending=lambda: (0, 1), held=lambda: 1)
+
+        assert wd.defers_idle_stop() is True
+
+    # Verifies: REQ-o00074-O
+    def test_REQ_o00074_O_unreadable_held_source_defers(self, capsys):
         def _boom() -> int:
             raise RuntimeError("the session tracker could not be read")
 
-        wd = ClientWatchdog(
-            client_pid=4242,
-            pending_fn=lambda: (0, 1),
-            alive_fn=lambda pid: False,
-            extra_liveness_fn=_boom,
-        )
+        wd = self._watchdog(alive=False, pending=lambda: (0, 1), held=_boom)
 
-        assert wd.has_live_client() is True
+        assert wd.defers_idle_stop() is True
         assert "could not be read" in capsys.readouterr().err
 
     # Verifies: REQ-o00074-O
-    def test_REQ_o00074_O_reading_the_client_set_publishes_nothing(self):
+    def test_REQ_o00074_O_pending_changes_without_a_client_do_not_defer(self):
+        """With no client left, the stop path saves the pending work, so the
+        changes alone are no reason to keep an idle daemon."""
+        wd = self._watchdog(alive=False, pending=lambda: (5, 1), held=lambda: 0)
+
+        assert wd.defers_idle_stop() is False
+
+    # Verifies: REQ-o00074-O
+    def test_REQ_o00074_O_asking_whether_to_defer_publishes_nothing(self):
         """The timeout's question is a read. A check that pruned or republished
         would make the record depend on how often the timeout happened to ask."""
-        from elspais.server.client_watch import ClientWatchdog
-
         published: list[tuple] = []
-        wd = ClientWatchdog(
-            client_pid=4242,
-            pending_fn=lambda: (0, 1),
-            alive_fn=lambda pid: False,
-            publish_fn=lambda pids, held: published.append((pids, held)),
+        wd = self._watchdog(
+            alive=False,
+            pending=lambda: (0, 1),
+            publish=lambda pids, held: published.append((pids, held)),
         )
 
-        wd.has_live_client()
+        wd.defers_idle_stop()
 
         assert published == [], "a read of the client set rewrote the state record"
         assert wd.clients() == [4242], "a read of the client set pruned it"
@@ -2356,11 +2377,9 @@ class TestPagesAreTheOnlyClients:
         )
         clock.now += 500.0
         assert wd.check_once() is Decision.KEEP
-        assert wd.has_live_client() is True
         held["count"] = 2
         assert wd.check_once() is Decision.KEEP
         held["count"] = 0
-        assert wd.has_live_client() is False
         # The grace restarts from the check that first found nothing held,
         # not from the process's start, which is long past.
         assert wd.check_once() is Decision.WAIT_GRACE

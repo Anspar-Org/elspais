@@ -37,12 +37,11 @@ stats = ""
 #    0: never auto-launch daemon from CLI (manual start only)
 #   <0: auto-start daemon that never times out
 #
-# The timeout does not end a daemon that still has a recorded client,
-# however long that client has been quiet: an agent that applies a change
-# and then reasons for an hour sends nothing meanwhile and still has its
-# daemon afterwards. When the timeout expires and a client is there, the
-# daemon starts another idle period. So a daemon with a live client
-# outlives cli_ttl, and client liveness is what bounds it instead.
+# When the timeout expires, the daemon keeps serving only while a client
+# holds an open session connection to it (an HTTP MCP client, a viewer
+# page), or while a recorded client still exists and changes are pending.
+# A client that only ran commands loses nothing when the daemon stops: its
+# next command starts a replacement at the same port.
 #
 # Client liveness: a daemon auto-started on behalf of a session records
 # that session's PID as `client_pid` in .elspais/daemon.json, and every

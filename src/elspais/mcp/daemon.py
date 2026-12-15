@@ -7,6 +7,7 @@ server process, and lightweight clients for querying a running server
 
 from __future__ import annotations
 
+import contextlib
 import enum
 import json
 import os
@@ -18,6 +19,8 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
+
+from elspais.utilities.file_lock import exclusive
 
 _DEFAULT_TTL = 30  # minutes
 
@@ -998,6 +1001,27 @@ def get_daemon_info(repo_root: Path) -> dict | None:
         return None
 
 
+# Implements: REQ-o00075-B
+@contextlib.contextmanager
+def _start_lock(repo_root: Path):
+    """Hold the working tree's start lock for the block.
+
+    A caller looks for a daemon and starts one if it finds none. Two
+    callers that look at the same moment both find none, and both start
+    one; the record then names only the second, and the first serves
+    nobody for as long as its client lives. Every look-then-start runs
+    under this lock, so the second caller looks after the first has
+    recorded its daemon, and joins it.
+
+    ``start_daemon`` does not take it: its callers already hold it, and a
+    second acquisition in the same process would wait on itself.
+    """
+    lock_dir = _daemon_dir(repo_root)
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    with exclusive(lock_dir / "daemon.start.lock"):
+        yield
+
+
 # Implements: REQ-o00075-A, REQ-o00075-B
 def start_daemon(
     repo_root: Path,
@@ -1606,6 +1630,18 @@ def restart_daemon(
             "error": "--discard-changes and --persist are mutually exclusive",
         }
 
+    with _start_lock(repo_root):
+        return _restart_daemon_locked(repo_root, discard_changes, persist, message, ttl_minutes)
+
+
+def _restart_daemon_locked(
+    repo_root: Path,
+    discard_changes: bool,
+    persist: bool,
+    message: str | None,
+    ttl_minutes: int | None,
+) -> dict:
+    """``restart_daemon`` once this caller holds the tree's start lock."""
     info = get_daemon_info(repo_root)
     if info is None:
         # No daemon running — just start one.
@@ -1731,6 +1767,12 @@ def ensure_daemon(repo_root: Path, ttl_minutes: int | None = None) -> int:
     # to connect and told them nothing they can act on.
     notify_registration(repo_root)
 
+    with _start_lock(repo_root):
+        return _ensure_daemon_locked(repo_root, ttl_minutes)
+
+
+def _ensure_daemon_locked(repo_root: Path, ttl_minutes: int | None) -> int:
+    """``ensure_daemon`` once this caller holds the tree's start lock."""
     info = get_daemon_info(repo_root)
     # Implements: REQ-o00075-B, REQ-o00076-E
     # A daemon that has committed to stopping passes every liveness check

@@ -55,14 +55,14 @@ async function showSource(filePath, lineNumber, nodeId, repoName) {
     divider.style.display = '';
 
     // Show loading state
-    body.innerHTML = '<div style="padding:24px;color:#adb5bd;text-align:center;">Loading...</div>';
+    body.innerHTML = '<div style="padding:24px;color:var(--muted-text);text-align:center;">Loading...</div>';
 
     var url = '/api/file-content?path=' + encodeURIComponent(filePath);
     if (nodeId) url += '&node_id=' + encodeURIComponent(nodeId);
     if (repoName) url += '&repo_name=' + encodeURIComponent(repoName);
     var data = await apiFetch(url);
     if (!data) {
-        body.innerHTML = '<div style="padding:24px;color:#dc3545;text-align:center;">' +
+        body.innerHTML = '<div style="padding:24px;color:var(--valid-fail-text);text-align:center;">' +
             'Failed to load file</div>';
         return;
     }

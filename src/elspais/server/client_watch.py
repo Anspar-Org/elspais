@@ -233,25 +233,27 @@ class ClientWatchdog:
         return True
 
     # Implements: REQ-o00074-O
-    def has_live_client(self) -> bool:
-        """Whether any recorded client still exists. Reads, changes nothing.
+    def defers_idle_stop(self) -> bool:
+        """Whether stopping at the idle timeout would cost a client something.
 
-        The daemon's client set is this watchdog's business, so anything
-        else that needs the answer — the idle timeout, which must not be
-        the cause of a daemon's termination while a client is there — asks
-        here rather than keeping a second answer that can disagree.
+        A held session cannot reach a replacement daemon, so it defers the
+        stop. A live client process defers it only while changes are
+        pending: a client that merely ran commands starts a replacement at
+        the reserved address and pays one rebuild. An unreadable source is
+        inconclusive and defers, as does a pending count that cannot be read.
 
-        A read, not a check: it prunes nothing and publishes nothing, so
-        the daemon record does not depend on how often it is asked. A
-        handle source that cannot be read is inconclusive, which is
-        neither "some" nor "none", and reads as a client being there.
+        A read: it prunes and publishes nothing, so the daemon record does
+        not depend on how often the idle timeout asks.
         """
+        held = self._held_handles()
+        if held is None or held > 0:
+            return True
         with self._clients_lock:
             pids = list(self._clients)
-        if any(self._alive_fn(pid) for pid in pids):
-            return True
-        held = self._held_handles()
-        return held is None or held > 0
+        if not any(self._alive_fn(pid) for pid in pids):
+            return False
+        count, _token = self._pending()
+        return count is None or count > 0
 
     def clients(self) -> list[int]:
         """Currently recorded client PIDs, for disclosure to callers."""

@@ -15,7 +15,7 @@
 | REQ-p00003 | Traceability Matrix Generation                   | prd-core.md     | 3121ad66 |
 | REQ-p00004 | Change Detection and Auditability                | prd-core.md     | 1a49b829 |
 | REQ-p00005 | Multi-Repository Requirements                    | prd-features.md | f7cd689c |
-| REQ-p00006 | Interactive Traceability Viewer                  | prd-features.md | 185217a3 |
+| REQ-p00006 | Interactive Traceability Viewer                  | prd-features.md | 9ddd8504 |
 | REQ-p00013 | End-to-End Tests Exercise the Installed Command  | prd-core.md     | 1b5c65b2 |
 | REQ-p00014 | Satisfies Relationship                           | prd-features.md | 9b546669 |
 | REQ-p00015 | Complete and Current Reporting                   | prd-core.md     | 0871b750 |
@@ -66,7 +66,7 @@
 | REQ-o00071 | MCP Discover Requirements Tool                    | ops-mcp.md          | 128366d2 |
 | REQ-o00072 | Domain Deserialization Layer                      | ops-architecture.md | 53789928 |
 | REQ-o00073 | MCP Org-Wide Context                              | ops-mcp.md          | 346f3031 |
-| REQ-o00074 | Background Daemon Lifetime                        | ops-mcp.md          | fe168c0e |
+| REQ-o00074 | Background Daemon Lifetime                        | ops-mcp.md          | 3e0578b0 |
 | REQ-o00075 | Shared Graph Daemon                               | ops-mcp.md          | 2598192d |
 | REQ-o00076 | Reaching the Serving Process                      | ops-mcp.md          | 3d546e35 |
 | REQ-o00077 | Serving From the Installed Program                | ops-mcp.md          | 3488ba9c |

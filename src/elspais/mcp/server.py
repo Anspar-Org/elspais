@@ -8782,15 +8782,15 @@ def run_server(
             # is built further down, and a daemon started explicitly never
             # gets one at all — which is how that daemon keeps a lifetime
             # governed solely by its idle timeout.
-            def _clients_alive() -> bool:
+            def _stop_deferred() -> bool:
                 watchdog = state.shared.get("watchdog")
-                return watchdog is not None and watchdog.has_live_client()
+                return watchdog is not None and watchdog.defers_idle_stop()
 
             app.add_middleware(
                 TTLMiddleware,
                 ttl_minutes=ttl_minutes,
                 shared=state.shared,
-                clients_alive=_clients_alive,
+                stop_deferred=_stop_deferred,
             )
 
         def _free_port() -> int:
