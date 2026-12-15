@@ -484,7 +484,7 @@ M. While a daemon is holding a termination open for a grace interval, it SHALL d
 
 N. Where a client's use of a daemon does not result in a recorded handle — because none could be established, or because one the client declared could not be used — the tool SHALL disclose that the daemon's lifetime is not bound to that client, and SHALL name what the client can supply to bind it. The disclosure SHALL NOT repeat for every use.
 
-O. While a daemon has a recorded client that still exists, its idle timeout SHALL NOT be the cause of its termination; the idle timeout governs a daemon with no recorded client.
+O. When a daemon's idle timeout expires, the daemon SHALL continue to serve only while a client holds an open session connection to it, or while a recorded client still exists and the daemon holds pending changes.
 
 P. Whether a daemon serves this working tree, what it has recorded about itself, and whether it holds changes not yet written, SHALL be answerable to an operator without a client or a browser.
 
@@ -516,12 +516,14 @@ Assertion G's honest-count clause is there because a disclosure that understates
 
 Assertion N exists because a lifetime that is not bound to the client is invisible from the client's side. A daemon that lingers past its usefulness on an idle timeout, and one that dies before the job still using it, both look like arbitrary behaviour unless the client is told which regime it got. Naming what the client can supply is what makes the declared handle discoverable at all — a harness author has no other way to learn that a handle can be declared, or what it must contain — and it turns a bare condition into something actionable, since a job that publishes its runner's handle once at setup gets a daemon whose lifetime matches the job. The disclosure is a warning rather than a refusal at either of the two points a refusal could sit: refusing the command would make the daemon a dependency, which REQ-o00075-G forbids, and declining to use a daemon at all would tax the environments least able to act on the message. It does not repeat for every use, because a warning attached to every invocation is one readers learn to skip, and the second occurrence carries no information the first did not.
 
-Assertion O settles which of a daemon's bounds answers when two of them disagree. Going quiet is not going away: a client that applies a change and then reasons about the next one sends nothing for long stretches, and an idle timeout counts that silence exactly as it counts an empty room. A timeout that cannot tell the two apart takes the daemon from the client least able to notice — one that is mid-task, holding work it has not written, and about to find its server gone. So which regime governs is decided by whether anyone is recorded as using the daemon, not by how recently they last spoke. The cost is real and is stated rather than hidden: a daemon with a live client outlives the idle timeout configured for it, for as long as that client exists. The client-liveness rule is what still bounds it, and assertion E is what makes that bound sufficient — a daemon whose recorded clients are all gone is ended by the same rule that spared it while one remained.
+Assertion O settles which of a daemon's bounds answers when two of them disagree. Going quiet is not going away: a client that applies a change and then reasons about the next one sends nothing for long stretches, and an idle timeout counts that silence exactly as it counts an empty room. Stopping costs a quiet client something in two cases only. A client connected through a session it holds open cannot reach a replacement without being restarted itself, so the daemon it holds stays. A client mid-task that holds work it has not written would find that work saved unasked and its server gone, so pending changes keep the daemon while their client remains. Everywhere else an idle stop costs nothing a client can lose. A client that only ran commands starts a replacement at the reserved address the next time it asks, and pays one rebuild. The existence of a client process is therefore not by itself a reason to stay: one long-lived session that visits many working trees would otherwise hold an idle daemon in each of them for as long as it runs. The client-liveness rule still bounds a daemon the idle timeout spares, and assertion E is what makes that bound sufficient.
 
 P names an audience rather than a surface. A daemon's client handles, its pending count and its *Automatic Save Record* are all obliged to be accurate and observable, but every way of asking for them runs through an agent or a browser. An operator deciding whether to restart a daemon, change branch or close a terminal is exactly the reader who needs to know whether anything would be lost, and is the one reader who has no way to ask.
 
 ### Changelog
 
+- 2026-12-15 | 3e0578b0 | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
+- 2026-12-15 | - | - | Michael Lewis (<michael@anspar.org>) | TOOL-188: an idle daemon stops unless a session connection is held, or a live client's changes are pending (O)
 - 2026-10-02 | fe168c0e | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
 - 2026-10-02 | - | - | Michael Lewis (<michael@anspar.org>) | TOOL-123: name the daemon record and the automatic save record with Defined Terms (B, J), and call the held-changes marker a marker (L)
 - 2026-08-25 | fb36047e | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
@@ -533,7 +535,7 @@ P names an audience rather than a surface. A daemon's client handles, its pendin
 - 2026-08-08 | 81945155 | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
 - 2026-08-07 | - | - | Michael Lewis (<michael@anspar.org>) | TOOL-12: author background daemon lifetime, client-liveness, and unattended-persistence invariants
 
-*End* *Background Daemon Lifetime* | **Hash**: fe168c0e
+*End* *Background Daemon Lifetime* | **Hash**: 3e0578b0
 ---
 
 ## REQ-o00075: Shared Graph Daemon

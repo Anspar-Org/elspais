@@ -153,6 +153,8 @@ This supports:
 - Change impact analysis (see what's affected by a modification)
 - Regulatory audits (demonstrate complete *Traceability* in one view)
 
+A reviewer reads the viewer for long sessions, often on small secondary text such as metadata, counts and hints. Assertion E fixes the WCAG 2 level AA ratio for normal text, so legibility is a measured property in the light and the dark theme alike rather than a judgement.
+
 ## Assertions
 
 A. The tool SHALL generate an interactive HTML view with clickable requirement navigation.
@@ -163,12 +165,16 @@ C. The viewer SHALL display source files inline in a side panel with syntax-high
 
 D. The viewer SHALL present, on demand, current results for every analysis report the tool provides, without requiring the reviewer to leave the viewer.
 
+E. Every text the viewer displays SHALL have a contrast ratio against its background of at least 4.5:1, in every theme the viewer offers.
+
 ## Changelog
 
+- 2026-12-15 | 9ddd8504 | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
+- 2026-12-15 | - | - | Michael Lewis (<michael@anspar.org>) | TOOL-188: viewer text meets the WCAG AA contrast ratio in every theme (E)
 - 2026-07-31 | 185217a3 | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: update hash
 - 2026-03-30 | b3dd4d1a | - | Michael Lewis (<michael@anspar.org>) | Auto-fix: canonicalize term forms
 
-*End* *Interactive Traceability Viewer* | **Hash**: 185217a3
+*End* *Interactive Traceability Viewer* | **Hash**: 9ddd8504
 ---
 
 ## REQ-p00014: Satisfies Relationship

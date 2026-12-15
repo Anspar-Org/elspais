@@ -88,7 +88,7 @@ class TTLMiddleware(BaseHTTPMiddleware):
     the client-liveness watchdog does.
     """
 
-    def __init__(self, app, shared, ttl_minutes: float = 30, clients_alive=None) -> None:
+    def __init__(self, app, shared, ttl_minutes: float = 30, stop_deferred=None) -> None:
         super().__init__(app)
         self._ttl_seconds = ttl_minutes * 60
         self._timer: threading.Timer | None = None
@@ -99,10 +99,10 @@ class TTLMiddleware(BaseHTTPMiddleware):
         # stop the process without reaching the shutdown routine — which
         # is the behaviour this class exists to stop having.
         self._shared = shared
-        # Supplied the same way, and absent means "no recorded client":
+        # Supplied the same way, and absent means "nothing defers a stop":
         # a daemon somebody started deliberately has no client to answer
         # to, and its lifetime stays exactly what it was.
-        self._clients_alive = clients_alive
+        self._stop_deferred = stop_deferred
         self._start_timer()
 
     def _start_timer(self) -> None:
@@ -114,18 +114,18 @@ class TTLMiddleware(BaseHTTPMiddleware):
             self._timer.start()
 
     # Implements: REQ-o00074-O
-    def _has_live_client(self) -> bool:
-        """Whether a recorded client of this daemon still exists.
+    def _stop_is_deferred(self) -> bool:
+        """Whether a client of this daemon would lose something by its stop.
 
         Asked before anything else a stop would do. A source that cannot
         answer has said nothing about whether a client is there, so its
         failure keeps the daemon: ending one on the strength of a broken
         instrument is the outcome this check exists to prevent.
         """
-        if self._clients_alive is None:
+        if self._stop_deferred is None:
             return False
         try:
-            return bool(self._clients_alive())
+            return bool(self._stop_deferred())
         except Exception as exc:
             print(
                 f"WARNING: a client-liveness source could not be read ({exc!r}); "
@@ -143,10 +143,10 @@ class TTLMiddleware(BaseHTTPMiddleware):
         # routine commits the process to stopping: a daemon spared here
         # after being committed there would refuse every write and never
         # go, which is worse than either outcome on its own.
-        if self._has_live_client():
-            # Quiet is not gone. The timeout governs a daemon nobody is
-            # using; this one has a client, so it waits out another idle
-            # period and asks again rather than spinning.
+        if self._stop_is_deferred():
+            # Quiet is not gone. A client holding a session, or holding
+            # unwritten work, would lose something by this stop, so the
+            # daemon waits out another idle period and asks again.
             self._start_timer()
             return
 

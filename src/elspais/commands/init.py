@@ -149,8 +149,8 @@ _FIELD_COMMENTS: dict[str, str] = {
     # --- top-level scalars ---
     "version": "Config schema version; any other version is refused, naming what to change",
     "cli_ttl": "Idle timeout in minutes for a daemon nobody is using "
-    "(>0 = auto-start, 0 = disabled, <0 = no idle timeout); a daemon with a "
-    "live client keeps running, and exits when its clients are gone",
+    "(>0 = auto-start, 0 = disabled, <0 = no idle timeout); a held session "
+    "connection, or a live client's pending changes, keeps a daemon past it",
     "stats": "File path for MCP tool-usage statistics (optional)",
     # --- [project] ---
     "project": "Project identity",
