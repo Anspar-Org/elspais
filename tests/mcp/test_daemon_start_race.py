@@ -17,8 +17,10 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
+
 from elspais.mcp import daemon
-from elspais.mcp.daemon import _daemon_json_path, ensure_daemon
+from elspais.mcp.daemon import _daemon_json_path, ensure_daemon, restart_daemon
 
 
 def _quiet_daemon_module(monkeypatch) -> None:
@@ -71,3 +73,25 @@ def test_REQ_o00075_B_simultaneous_callers_start_one_daemon(tmp_path: Path, monk
     assert errors == [], f"a caller failed: {errors!r}"
     assert len(starts) == 1, f"two callers started {len(starts)} daemons in one working tree"
     assert len(ports) == 2 and ports[0] == ports[1], f"the callers reached two daemons: {ports}"
+
+
+# Verifies: REQ-o00075-G
+def test_REQ_o00075_G_ensure_refused_by_cli_ttl_0_leaves_the_tree_untouched(
+    tmp_path: Path, monkeypatch
+):
+    """A tree where no daemon may start gains no state directory from being asked."""
+    monkeypatch.setattr(daemon, "notify_registration", lambda repo_root: False)
+
+    with pytest.raises(RuntimeError, match=r"cli_ttl=0"):
+        ensure_daemon(tmp_path, ttl_minutes=0)
+
+    assert not (tmp_path / ".elspais").exists(), "a refused start wrote the tree's state directory"
+
+
+# Verifies: REQ-o00075-G
+def test_REQ_o00075_G_restart_refused_by_cli_ttl_0_leaves_the_tree_untouched(tmp_path: Path):
+    result = restart_daemon(tmp_path, ttl_minutes=0)
+
+    assert result["success"] is False
+    assert "cli_ttl=0" in result["error"]
+    assert not (tmp_path / ".elspais").exists(), "a refused restart wrote the state directory"

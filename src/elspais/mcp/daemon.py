@@ -1630,6 +1630,15 @@ def restart_daemon(
             "error": "--discard-changes and --persist are mutually exclusive",
         }
 
+    if ttl_minutes is None:
+        ttl_minutes = get_cli_ttl(repo_root)
+    # Refused before the lock is taken, for the reason ensure_daemon gives.
+    if ttl_minutes == 0 and get_daemon_info(repo_root) is None:
+        return {
+            "success": False,
+            "error": "Daemon auto-launch disabled (cli_ttl=0)",
+        }
+
     with _start_lock(repo_root):
         return _restart_daemon_locked(repo_root, discard_changes, persist, message, ttl_minutes)
 
@@ -1639,14 +1648,12 @@ def _restart_daemon_locked(
     discard_changes: bool,
     persist: bool,
     message: str | None,
-    ttl_minutes: int | None,
+    ttl_minutes: int,
 ) -> dict:
     """``restart_daemon`` once this caller holds the tree's start lock."""
     info = get_daemon_info(repo_root)
     if info is None:
         # No daemon running — just start one.
-        if ttl_minutes is None:
-            ttl_minutes = get_cli_ttl(repo_root)
         if ttl_minutes == 0:
             return {
                 "success": False,
@@ -1732,8 +1739,6 @@ def _restart_daemon_locked(
             ),
         }
 
-    if ttl_minutes is None:
-        ttl_minutes = get_cli_ttl(repo_root)
     if ttl_minutes == 0:
         return {
             "success": True,
@@ -1767,11 +1772,18 @@ def ensure_daemon(repo_root: Path, ttl_minutes: int | None = None) -> int:
     # to connect and told them nothing they can act on.
     notify_registration(repo_root)
 
+    if ttl_minutes is None:
+        ttl_minutes = get_cli_ttl(repo_root)
+    # Refused before the lock is taken: a tree where no daemon may start
+    # gains no lock file, and so no state directory, from being asked.
+    if ttl_minutes == 0 and get_daemon_info(repo_root) is None:
+        raise RuntimeError("Daemon auto-launch disabled (cli_ttl=0)")
+
     with _start_lock(repo_root):
         return _ensure_daemon_locked(repo_root, ttl_minutes)
 
 
-def _ensure_daemon_locked(repo_root: Path, ttl_minutes: int | None) -> int:
+def _ensure_daemon_locked(repo_root: Path, ttl_minutes: int) -> int:
     """``ensure_daemon`` once this caller holds the tree's start lock."""
     info = get_daemon_info(repo_root)
     # Implements: REQ-o00075-B, REQ-o00076-E
@@ -1820,10 +1832,8 @@ def _ensure_daemon_locked(repo_root: Path, ttl_minutes: int | None) -> int:
             ensure_client_registered(repo_root, info)
             return info["port"]
 
-    if ttl_minutes is None:
-        ttl_minutes = get_cli_ttl(repo_root)
-
-    # cli_ttl=0 means never auto-launch
+    # cli_ttl=0 means never auto-launch. Asked again here because the daemon
+    # that was running before the lock was taken may have gone since.
     if ttl_minutes == 0:
         raise RuntimeError("Daemon auto-launch disabled (cli_ttl=0)")
 
