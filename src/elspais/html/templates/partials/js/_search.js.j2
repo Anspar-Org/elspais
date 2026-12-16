@@ -51,7 +51,7 @@ async function performSearch(query) {
     const results = document.getElementById('search-results');
     const items = data ? (data.results || []) : [];
     if (items.length === 0) {
-        results.innerHTML = '<div style="padding:12px;color:#adb5bd;text-align:center;font-size:0.8rem;">No results</div>';
+        results.innerHTML = '<div style="padding:12px;color:var(--muted-text);text-align:center;font-size:0.8rem;">No results</div>';
         results.classList.add('visible');
         return;
     }

@@ -101,12 +101,12 @@
 
 /* Per-group per-key colors */
 /* Git */
-.filter-btn[data-group="git"][data-key="unsaved"]     { border-color: #dc3545; color: #dc3545; }
+.filter-btn[data-group="git"][data-key="unsaved"]     { border-color: #dc3545; color: var(--valid-fail-text); }
 .filter-btn.on[data-group="git"][data-key="unsaved"]   { background: #dc3545; border-color: #dc3545; color: #fff; }
-.filter-btn[data-group="git"][data-key="uncommitted"]  { border-color: #0d6efd; color: #0d6efd; }
+.filter-btn[data-group="git"][data-key="uncommitted"]  { border-color: #0d6efd; color: var(--primary); }
 .filter-btn.on[data-group="git"][data-key="uncommitted"]{ background: #0d6efd; border-color: #0d6efd; color: #fff; }
-.filter-btn[data-group="git"][data-key="changed"]      { border-color: #6c757d; color: #6c757d; }
-.filter-btn.on[data-group="git"][data-key="changed"]    { background: #6c757d; border-color: #6c757d; color: #fff; }
+.filter-btn[data-group="git"][data-key="changed"]      { border-color: var(--secondary-text); color: var(--secondary-text); }
+.filter-btn.on[data-group="git"][data-key="changed"]    { background: var(--secondary-text); border-color: var(--secondary-text); color: var(--panel-bg); }
 .filter-btn[data-group="git"][data-key="unchanged"]    { border-color: var(--secondary-text); color: var(--secondary-text); }
 .filter-btn.on[data-group="git"][data-key="unchanged"]  { background: var(--secondary-text); border-color: var(--secondary-text); color: #fff; }
 
@@ -117,7 +117,7 @@
 .filter-btn.on[data-group="status"] { background: var(--status-bg, var(--secondary-text)); border-color: var(--status-bg, var(--secondary-text)); color: var(--status-text, #fff); }
 
 /* Hierarchy */
-.filter-btn[data-group="hierarchy"]     { border-color: #6f42c1; color: #6f42c1; }
+.filter-btn[data-group="hierarchy"]     { border-color: #6f42c1; color: var(--hierarchy-text); }
 .filter-btn.on[data-group="hierarchy"]   { background: #6f42c1; border-color: #6f42c1; color: #fff; }
 
 /* Coverage */
@@ -132,13 +132,13 @@
    distinguishable from the "missing" bucket. Its missing/partial/full siblings
    below still predate the theme catalog and remain hardcoded hex -- out of
    scope here. */
-.filter-btn[data-group="coverage"][data-key="failing"]    { border-color: var(--val-maroon-bg); color: var(--val-maroon-bg); }
+.filter-btn[data-group="coverage"][data-key="failing"]    { border-color: var(--val-maroon-bg); color: var(--coverage-failing-text); }
 .filter-btn.on[data-group="coverage"][data-key="failing"]  { background: var(--val-maroon-bg); border-color: var(--val-maroon-bg); color: #fff; }
-.filter-btn[data-group="coverage"][data-key="missing"]    { border-color: #dc3545; color: #dc3545; }
+.filter-btn[data-group="coverage"][data-key="missing"]    { border-color: #dc3545; color: var(--valid-fail-text); }
 .filter-btn.on[data-group="coverage"][data-key="missing"]  { background: #dc3545; border-color: #dc3545; color: #fff; }
-.filter-btn[data-group="coverage"][data-key="partial"] { border-color: #ffc107; color: #ffc107; }
+.filter-btn[data-group="coverage"][data-key="partial"] { border-color: #ffc107; color: var(--coverage-warning); }
 .filter-btn.on[data-group="coverage"][data-key="partial"]{ background: #ffc107; border-color: #ffc107; color: #000; }
-.filter-btn[data-group="coverage"][data-key="full"]    { border-color: #198754; color: #198754; }
+.filter-btn[data-group="coverage"][data-key="full"]    { border-color: #198754; color: var(--valid-pass-text); }
 .filter-btn.on[data-group="coverage"][data-key="full"]  { background: #198754; border-color: #198754; color: #fff; }
 
 /* Toolbar actions (Clear + counter) */

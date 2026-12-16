@@ -4,6 +4,14 @@ All notable changes to elspais will be documented in this file.
 
 ## [Unreleased]
 
+### TOOL-188
+
+- **An idle daemon stops unless stopping would cost a client something (REQ-o00074-O)** -- a daemon whose recorded client process still existed was spared by its idle timeout for as long as that process ran. One long-lived agent session that ran commands in many worktrees therefore held an idle daemon in each of them for days. When `cli_ttl` expires, a daemon now keeps serving only while a client holds an open session connection to it (an MCP client on the HTTP transport, a viewer page), or while a recorded client still exists and changes are pending. A client that only ran commands loses nothing: its next command starts a replacement at the same reserved port.
+
+- **Two clients that start a daemon at the same moment share one (REQ-o00075-B)** -- each caller looked for a daemon, found none, and started one. The daemon record named only the second, and the first served nobody for as long as its client lived. Looking for a daemon and starting one now run under a lock held per working tree.
+
+- **Viewer text is readable in both themes (REQ-p00006-E)** -- small grey text, such as hints, counts, separators, empty-state messages and line numbers, had a contrast ratio near 2:1 on the light theme and below 3:1 on the dark theme. Every text colour the viewer applies now has a contrast ratio of at least 4.5:1 (WCAG 2 level AA) against its background in every theme. Text colours that were written into the templates directly now come from the theme.
+
 ### TOOL-186
 
 - **A citation above a loop binds to the test the loop declares (REQ-d00332-F)** -- a `Verifies:` comment written above `for (...) {`, `while (...) {`, a `forEach` block or Python's `for x in xs:` bound to no test, because the loop header ended the search for the test below. A test declared in a loop body is one test reported once per pass, so the citation now binds to it.

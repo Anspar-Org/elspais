@@ -1341,16 +1341,17 @@ first check after its last client is gone rather than the instant it
 dies. Client requests do not enter into it: they reset the idle timeout,
 not this check.
 
-**The idle timeout waits for the clients.** While a daemon has a recorded
-client that still exists, `cli_ttl` is not what ends it: the timeout
-expires, finds a client, and starts another idle period. That is what
-makes a connected-but-quiet client safe — a session sitting at a prompt,
-or an agent between mutations, is not a session that has gone. A daemon
-with no recorded client is the one `cli_ttl` governs, which is every
-explicitly started one and any implicit one whose clients could not be
-identified. The trade is deliberate: a daemon with a live client outlives
-the timeout configured for it, and the client-liveness check above is
-what still bounds it.
+**The idle timeout waits only for a client that would lose something.**
+When `cli_ttl` expires, the daemon keeps serving in two cases. In the
+first, a client holds an open session connection to it, such as an MCP
+client on the HTTP transport or a viewer page. That client cannot reach a
+replacement without restarting itself. In the second, a recorded client
+process still exists and the daemon holds pending changes. That client is
+mid-task, and its work is not yet written. In every other case the daemon
+stops. A client that only ran commands loses nothing: its next command
+starts a replacement at the same reserved port and rebuilds the graph
+once. A long-lived session that ran commands in many worktrees therefore
+does not hold an idle daemon in each of them.
 
 **A stopping daemon is replaced, not reused.** Between deciding to stop
 and actually going, a daemon still answers — and refuses everything,

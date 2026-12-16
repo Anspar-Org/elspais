@@ -468,7 +468,7 @@ function renderNavTree() {
     }
 
     if (!rows || rows.length === 0) {
-        container.innerHTML = '<div style="padding:20px;color:#adb5bd;text-align:center;font-size:0.85rem;">No items found</div>';
+        container.innerHTML = '<div style="padding:20px;color:var(--muted-text);text-align:center;font-size:0.85rem;">No items found</div>';
         return;
     }
 
@@ -485,7 +485,7 @@ function renderNavTree() {
     if (activeTab === 'journey') {
         var journeys = rows.filter(function(r) { return r.kind === 'journey'; });
         if (journeys.length === 0) {
-            container.innerHTML = '<div style="padding:20px;color:#adb5bd;text-align:center;font-size:0.85rem;">No journey data available.</div>';
+            container.innerHTML = '<div style="padding:20px;color:var(--muted-text);text-align:center;font-size:0.85rem;">No journey data available.</div>';
             return;
         }
         var jmode = editState.treeDisplayMode || DEFAULT_TREE_DISPLAY_MODE;
@@ -530,7 +530,7 @@ function renderNavTree() {
         }
         if (termsArr.length === 0) {
             var msg = hasTextFilter ? 'No matching terms' : 'No defined terms found';
-            container.innerHTML = '<div style="padding:20px;color:#adb5bd;text-align:center;font-size:0.85rem;">' + msg + '</div>';
+            container.innerHTML = '<div style="padding:20px;color:var(--muted-text);text-align:center;font-size:0.85rem;">' + msg + '</div>';
             return;
         }
         var thtml = '';
@@ -559,7 +559,7 @@ function renderNavTree() {
     }
 
     if (activeTab !== 'req' && activeTab !== 'journey') {
-        container.innerHTML = '<div style="padding:20px;color:#adb5bd;text-align:center;font-size:0.85rem;">Select a tab to view content.</div>';
+        container.innerHTML = '<div style="padding:20px;color:var(--muted-text);text-align:center;font-size:0.85rem;">Select a tab to view content.</div>';
         return;
     }
 
@@ -615,7 +615,7 @@ function renderNavTree() {
         updateCounterTooltip();
 
         if (flatFiltered.length === 0) {
-            container.innerHTML = '<div style="padding:20px;color:#adb5bd;text-align:center;font-size:0.85rem;">No matching requirements</div>';
+            container.innerHTML = '<div style="padding:20px;color:var(--muted-text);text-align:center;font-size:0.85rem;">No matching requirements</div>';
             return;
         }
 
@@ -773,7 +773,7 @@ function renderNavTree() {
     updateCounterTooltip();
 
     if (hasActiveFilter && directMatchCount === 0) {
-        container.innerHTML = '<div style="padding:20px;color:#adb5bd;text-align:center;font-size:0.85rem;">No matching requirements</div>';
+        container.innerHTML = '<div style="padding:20px;color:var(--muted-text);text-align:center;font-size:0.85rem;">No matching requirements</div>';
         return;
     }
 

@@ -783,7 +783,7 @@ function buildCardHtml(nodeId, data, collapsed) {
         reqSourceLink = '<span style="margin-left:auto;display:flex;align-items:baseline;gap:4px;text-transform:none;">' +
             '<a href="#" onclick="event.preventDefault(); showSource(\'' +
             escapeJsInAttr(sourcePath) + '\', ' + sourceLine + ', \'' + nodeId + '\')" ' +
-            'style="color:#0d6efd;cursor:pointer;font-size:0.7rem;text-decoration:none;">' +
+            'style="color:var(--primary);cursor:pointer;font-size:0.7rem;text-decoration:none;">' +
             escapeHtml(sourcePath.split('/').pop()) + ':' + sourceLine + '</a>' +
             '<button class="card-move-file-btn edit-only" ' +
             'onclick="event.preventDefault(); onMoveToFile(\'' + nodeId + '\', \'' + escapeJsInAttr(sourcePath) + '\')" ' +
@@ -1147,7 +1147,7 @@ function buildJourneyCardHtml(nodeId, data, collapsed) {
     if (sourcePath) {
         sourceLink = '<a href="#" onclick="event.preventDefault(); showSource(\'' +
             escapeJsInAttr(sourcePath) + '\', ' + sourceLine + ', \'' + nodeId + '\')" ' +
-            'style="color:#0d6efd;cursor:pointer;font-size:0.7rem;text-decoration:none;text-transform:none;margin-left:auto;">' +
+            'style="color:var(--primary);cursor:pointer;font-size:0.7rem;text-decoration:none;text-transform:none;margin-left:auto;">' +
             escapeHtml(sourcePath.split('/').pop()) + ':' + sourceLine + '</a>';
         sourceLink += '<button class="edit-only journey-move-btn" onclick="event.preventDefault(); onMoveToFile(\'' + nodeId + '\')" style="margin-left:4px;">Move</button>';
     }
@@ -1431,7 +1431,7 @@ function buildGenericCardHtml(nodeId, data, collapsed) {
         html += '<div class="card-meta"><div class="card-meta-item">';
         html += '<a class="card-meta-value" href="#" onclick="event.preventDefault(); showSource(\'' +
             escapeJsInAttr(sourcePath) + '\', ' + sourceLine + ', \'' + nodeId + '\')" ' +
-            'style="color:#0d6efd;cursor:pointer;font-size:0.75rem;text-decoration:none;">' +
+            'style="color:var(--primary);cursor:pointer;font-size:0.75rem;text-decoration:none;">' +
             escapeHtml(sourcePath.split('/').pop()) + ':' + sourceLine + '</a>';
         html += '</div></div></div>';
     }
