@@ -171,6 +171,15 @@ class TestFailsClosed:
 
         assert result.returncode not in (0, 1)
 
+    def test_unreadable_index_is_an_error_not_a_pass(self, repo: Path) -> None:
+        _write(repo, "scratch/a.md")
+        _git(repo, "add", "-f", "scratch/a.md")
+        (repo / ".git" / "index").write_bytes(b"not an index")
+
+        result = _guard(repo)
+
+        assert result.returncode not in (0, 1)
+
 
 def test_pre_commit_hook_runs_the_guard() -> None:
     assert "refuse-ignored-additions" in _PRE_COMMIT.read_text()

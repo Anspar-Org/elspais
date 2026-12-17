@@ -22,17 +22,23 @@ if ! git rev-parse --git-dir >/dev/null 2>&1; then
     exit 2
 fi
 
-# Staged additions, copies and renames, by their new path, checked against
-# the ignore rules. -z on both ends keeps every path intact whatever
-# characters it holds. --no-index: the paths are staged, so without it
-# check-ignore would treat them as tracked and report none. check-ignore
-# exits 0 when it matched at least one path, 1 when it matched none (an empty
-# list included), and anything else on error; pipefail keeps a failing
-# `git diff` from reading as "none matched".
-set -o pipefail
+# Staged additions, copies and renames, by their new path. -z keeps every
+# path intact whatever characters it holds. The list is read on its own so a
+# failing `git diff` is an error here, never an empty list that passes.
+STAGED_LIST=$(mktemp) || exit 2
+IGNORED_LIST=$(mktemp) || exit 2
+trap 'rm -f "$STAGED_LIST" "$IGNORED_LIST"' EXIT
+if ! git diff --cached --name-only --diff-filter=ACR -z >"$STAGED_LIST"; then
+    echo "refuse-ignored-additions: could not read the staged paths" >&2
+    exit 2
+fi
+
+# --no-index: the paths are staged, so without it check-ignore would treat
+# them as tracked and report none. It exits 0 when it matched at least one
+# path, 1 when it matched none (an empty list included), and anything else
+# on error.
 rc=0
-IGNORED=$(git diff --cached --name-only --diff-filter=ACR -z \
-    | git check-ignore --no-index --stdin -z | tr '\0' '\n') || rc=$?
+git check-ignore --no-index --stdin -z <"$STAGED_LIST" >"$IGNORED_LIST" || rc=$?
 
 case "$rc" in
     1)
@@ -40,7 +46,7 @@ case "$rc" in
         ;;
     0)
         echo "ERROR: this commit adds files under paths .gitignore ignores:"
-        printf '%s\n' "$IGNORED" | sed 's/^/  /'
+        tr '\0' '\n' <"$IGNORED_LIST" | sed 's/^/  /'
         echo ""
         echo "An ignored path holds local working files, not repository content."
         echo "Unstage them (git rm --cached <path>), or change .gitignore if the"
