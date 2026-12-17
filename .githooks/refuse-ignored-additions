@@ -1,0 +1,54 @@
+#!/bin/bash
+# =====================================================
+# refuse-ignored-additions: no new file under an ignored path
+# =====================================================
+#
+# Ignoring a path never untracks what is already committed, and `git add -f`
+# admits new files under it without complaint, so an ignore rule alone reads
+# as enforced while it is not. This refuses a staged addition -- or a rename
+# or copy into place -- of any path the ignore rules match.
+#
+# A file already tracked under an ignored path may still be edited or
+# removed: it is not a new arrival, and whether it stays is decided apart
+# from any one commit.
+#
+# Exit status: 0 nothing staged is ignored; 1 one or more are, each named;
+# 2 the check itself could not run (fails closed).
+
+set -u
+
+if ! git rev-parse --git-dir >/dev/null 2>&1; then
+    echo "refuse-ignored-additions: not inside a git repository" >&2
+    exit 2
+fi
+
+# Staged additions, copies and renames, by their new path, checked against
+# the ignore rules. -z on both ends keeps every path intact whatever
+# characters it holds. --no-index: the paths are staged, so without it
+# check-ignore would treat them as tracked and report none. check-ignore
+# exits 0 when it matched at least one path, 1 when it matched none (an empty
+# list included), and anything else on error; pipefail keeps a failing
+# `git diff` from reading as "none matched".
+set -o pipefail
+rc=0
+IGNORED=$(git diff --cached --name-only --diff-filter=ACR -z \
+    | git check-ignore --no-index --stdin -z | tr '\0' '\n') || rc=$?
+
+case "$rc" in
+    1)
+        exit 0
+        ;;
+    0)
+        echo "ERROR: this commit adds files under paths .gitignore ignores:"
+        printf '%s\n' "$IGNORED" | sed 's/^/  /'
+        echo ""
+        echo "An ignored path holds local working files, not repository content."
+        echo "Unstage them (git rm --cached <path>), or change .gitignore if the"
+        echo "path is meant to be tracked."
+        exit 1
+        ;;
+    *)
+        echo "refuse-ignored-additions: git check-ignore failed (exit $rc)" >&2
+        exit 2
+        ;;
+esac

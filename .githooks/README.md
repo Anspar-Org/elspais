@@ -38,6 +38,7 @@ be decided from the tree alone happens here, once per commit.
 | Check | Description | Required Tool |
 | --- | --- | --- |
 | Branch protection | Blocks commits to main/master | - |
+| Ignored paths | Refuses a staged addition, rename or copy into a path `.gitignore` ignores (`refuse-ignored-additions`); files already tracked there may still be edited or removed | - |
 | Unstaged changes | Refuses a partial commit of `src/` or `tests/` | - |
 | Python quality | `ruff check` and `ruff format --check` on `src/ tests/` | `ruff` |
 | Markdown linting | markdownlint on changed `.md` files | `markdownlint` |
