@@ -5,6 +5,7 @@
 #
 # Validates code quality before commits:
 #   - Branch protection (blocks commits to main/master)
+#   - New files under ignored paths (keeps .gitignore true)
 #   - Unstaged src/tests changes (prevents partial commits)
 #   - Python code quality (ruff: lint + format)
 #   - Markdown linting (markdownlint)
@@ -128,6 +129,18 @@ if [ "$CURRENT_BRANCH" = "main" ] || [ "$CURRENT_BRANCH" = "master" ]; then
     echo "  2. Commit your changes to the feature branch"
     echo "  3. Push and create a pull request"
     echo ""
+    exit 1
+fi
+
+# =====================================================
+# 1b. No New Files Under Ignored Paths
+# =====================================================
+# An ignored path holds local working files. `git add -f` admits new files
+# under it regardless, and ignoring a path never untracks what is already
+# committed, so the ignore rule alone does not hold. The guard refuses a
+# staged addition, rename or copy into any ignored path.
+
+if ! "$HOOK_REPO_ROOT/.githooks/refuse-ignored-additions"; then
     exit 1
 fi
 
